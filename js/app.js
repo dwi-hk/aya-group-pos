@@ -24,7 +24,7 @@ import {
   renderCalculator,
   renderDocuments
 } from './backoffice.js';
-import { renderPayrollAttendance } from './payroll-v2.11.3.js?v=2.14.5';
+import { renderPayrollAttendance } from './payroll-v2.11.3.js?v=2.20.0';
 import { renderReports } from './reports.js';
 import { renderCashReport } from './cash.js';
 import { renderKitchen } from './kitchen.js';
@@ -105,7 +105,7 @@ const navGroups = [
     id: 'karyawan',
     label: 'Karyawan',
     icon: '🧑‍🍳',
-    routes: ['employees', 'attendance', 'documents']
+    routes: ['employees', 'attendance', 'payroll', 'documents']
   },
   {
     id: 'keuangan',
@@ -238,12 +238,26 @@ const routes = {
     render: renderEmployees
   },
   attendance: {
-    icon: '📅',
+    icon: '⏱️',
+    label: 'Absensi Karyawan',
+    title: 'Absensi Karyawan',
+    subtitle: 'Pilih nama, lalu tekan Absen Masuk atau Absen Pulang',
+    roles: ['owner', 'supervisor'],
+    render: context => renderPayrollAttendance({
+      ...context,
+      payrollMode: 'attendance'
+    })
+  },
+  payroll: {
+    icon: '💵',
     label: 'Gaji & Kasbon',
     title: 'Gaji & Kasbon',
-    subtitle: 'Absensi device, saldo berjalan, pembayaran, dan laporan',
+    subtitle: 'Saldo gaji, kasbon berjalan, pembayaran, dan laporan',
     roles: ['owner', 'supervisor'],
-    render: renderPayrollAttendance
+    render: context => renderPayrollAttendance({
+      ...context,
+      payrollMode: 'payroll'
+    })
   },
   operations: {
     icon: '🧮',

@@ -110,15 +110,21 @@ export async function renderEmployees(ctx) {
 
   const draw = () => {
     ctx.host.innerHTML = `
-      <article class="card">
+      <article class="card aya-employee-management">
         <div class="toolbar">
           <div>
-            <h2>Data & Manajemen Karyawan</h2>
+            <h2>Data Karyawan</h2>
             <p class="muted">
-              Gaji harian, kontak, alamat, saldo kasbon, dan jabatan.
+              Khusus Owner: tambah karyawan baru atau ubah data karyawan yang sudah ada.
             </p>
           </div>
-          <button id="addEmployee" class="primary-button">+ Karyawan</button>
+          <button id="addEmployee" class="primary-button">+ TAMBAH KARYAWAN BARU</button>
+        </div>
+
+        <div class="aya-employee-help">
+          <span><b>1</b> Tambah atau pilih karyawan</span>
+          <span><b>2</b> Isi gaji harian dan data kontak</span>
+          <span><b>3</b> Tekan Simpan</span>
         </div>
 
         <div class="table-wrap">
@@ -146,8 +152,10 @@ export async function renderEmployees(ctx) {
                   <td>${escapeHTML(employee.branchName || '-')}</td>
                   <td>${escapeHTML(employee.position || 'Karyawan')}</td>
                   <td>
-                    <button class="icon-button" data-edit="${escapeHTML(employee.id)}">✏️</button>
-                    <button class="icon-button" data-delete="${escapeHTML(employee.id)}">🗑️</button>
+                    <div class="aya-employee-actions">
+                      <button class="secondary-button" data-edit="${escapeHTML(employee.id)}">✏️ Edit</button>
+                      <button class="danger-button" data-delete="${escapeHTML(employee.id)}">🗑️ Hapus</button>
+                    </div>
                   </td>
                 </tr>
               `).join('') || '<tr><td colspan="8">Belum ada karyawan.</td></tr>'}
@@ -181,7 +189,9 @@ export async function renderEmployees(ctx) {
         });
       }
 
-      if (del && confirm('Hapus karyawan?')) {
+      if (del) {
+        const employee = employees.find(item => item.id === del.dataset.delete);
+        if (!confirm(`Hapus data karyawan ${employee?.name || ''}?`)) return;
         await removeData(`employees/${del.dataset.delete}`);
         employees = employees.filter(item => item.id !== del.dataset.delete);
         draw();

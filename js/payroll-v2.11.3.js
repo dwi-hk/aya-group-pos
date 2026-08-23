@@ -161,11 +161,14 @@ export async function renderPayrollAttendance(ctx) {
   let reportAdjustments = toArray(reportAdjustmentsRaw);
 
   const isOwner = text(ctx.user?.role).toLowerCase() === 'owner';
-  let activeTab = isOwner ? 'running' : 'attendance';
+  const payrollMode = ctx.payrollMode === 'attendance' ? 'attendance' : 'payroll';
+  let activeTab = payrollMode === 'attendance'
+    ? 'attendance'
+    : isOwner ? 'running' : 'payment';
   let saving = false;
   let clockTimer = null;
   let selectedAttendanceEmployeeId = employees[0]?.id || '';
-  let selectedReportEmployeeId = '';
+  let selectedReportEmployeeId = employees[0]?.id || '';
   let selectedBackfillEmployeeId = employees.find(employee =>
     text(employee.name).toLowerCase() === 'deni'
   )?.id || employees[0]?.id || '';
@@ -362,10 +365,16 @@ export async function renderPayrollAttendance(ctx) {
   };
 
   const activateTab = tab => {
-    if (!isOwner && (tab === 'running' || tab === 'report')) {
-      activeTab = 'attendance';
-      ctx.notify('Laporan gaji berjalan hanya dapat dibuka oleh Owner.', 'error');
+    if (payrollMode === 'attendance' && tab !== 'attendance') {
       tab = 'attendance';
+    }
+    if (payrollMode === 'payroll' && tab === 'attendance') {
+      tab = isOwner ? 'running' : 'payment';
+    }
+    if (!isOwner && (tab === 'running' || tab === 'report')) {
+      activeTab = payrollMode === 'attendance' ? 'attendance' : 'payment';
+      ctx.notify('Laporan gaji berjalan hanya dapat dibuka oleh Owner.', 'error');
+      tab = activeTab;
     }
     activeTab = tab;
     ctx.host.querySelectorAll('[data-payroll-tab]').forEach(button => {
@@ -429,9 +438,9 @@ export async function renderPayrollAttendance(ctx) {
       <section class="aya-payroll-view">
         <header class="aya-payroll-head">
           <div>
-            <span class="aya-eyebrow">BACK OFFICE · ${escapeHTML(ctx.branch.name)}</span>
-            <h2>GAJI & KASBON</h2>
-            <p>Absensi, saldo berjalan, pembayaran gaji, dan laporan tersimpan per cabang.</p>
+            <span class="aya-eyebrow">${payrollMode === 'attendance' ? 'ABSENSI HARIAN' : 'BACK OFFICE'} · ${escapeHTML(ctx.branch.name)}</span>
+            <h2>${payrollMode === 'attendance' ? 'ABSENSI KARYAWAN' : 'GAJI & KASBON'}</h2>
+            <p>${payrollMode === 'attendance' ? 'Pilih nama karyawan, periksa status, lalu tekan tombol absen yang tersedia.' : 'Kelola saldo gaji, kasbon berjalan, pembayaran gaji, dan laporan per karyawan.'}</p>
           </div>
           <div class="aya-device-panel">
             <div>
@@ -447,19 +456,27 @@ export async function renderPayrollAttendance(ctx) {
           </div>
         </header>
 
-        <nav class="aya-payroll-tabs" aria-label="Subtab Gaji dan Kasbon">
-          ${isOwner ? '<button type="button" data-payroll-tab="running">Saldo Berjalan</button>' : ''}
-          <button type="button" data-payroll-tab="attendance">Absensi</button>
-          <button type="button" data-payroll-tab="payment">GAJI DIBAYAR</button>
-          ${isOwner ? '<button type="button" data-payroll-tab="report">Laporan</button>' : ''}
-        </nav>
+        ${payrollMode === 'attendance' ? `
+          <div class="aya-attendance-help" role="note">
+            <strong>CARA ABSEN</strong>
+            <span>1. Pilih nama sendiri</span>
+            <span>2. Tekan tombol besar</span>
+            <span>3. Pastikan muncul pesan berhasil</span>
+          </div>
+        ` : `
+          <nav class="aya-payroll-tabs" aria-label="Subtab Gaji dan Kasbon">
+            ${isOwner ? '<button type="button" data-payroll-tab="running">1. SALDO BERJALAN</button>' : ''}
+            <button type="button" data-payroll-tab="payment">${isOwner ? '2.' : '1.'} BAYAR GAJI</button>
+            ${isOwner ? '<button type="button" data-payroll-tab="report">3. LAPORAN GAJI</button>' : ''}
+          </nav>
 
-        <div class="aya-payroll-metrics">
-          <article><span>GAJI BELUM DIBAYAR</span><strong>${rupiah(totalRunning)}</strong></article>
-          <article><span>KASBON BERJALAN</span><strong>${rupiah(totalCashAdvance)}</strong></article>
-          <article><span>KARYAWAN AKTIF</span><strong>${employees.length}</strong></article>
-          <article><span>GAJI DIBAYAR BULAN INI</span><strong>${rupiah(paidThisMonth)}</strong></article>
-        </div>
+          <div class="aya-payroll-metrics">
+            <article><span>GAJI BELUM DIBAYAR</span><strong>${rupiah(totalRunning)}</strong></article>
+            <article><span>KASBON BERJALAN</span><strong>${rupiah(totalCashAdvance)}</strong></article>
+            <article><span>KARYAWAN AKTIF</span><strong>${employees.length}</strong></article>
+            <article><span>GAJI DIBAYAR BULAN INI</span><strong>${rupiah(paidThisMonth)}</strong></article>
+          </div>
+        `}
 
         ${isOwner ? `<section data-payroll-panel="running">
           <article class="aya-payroll-card">
@@ -501,7 +518,9 @@ export async function renderPayrollAttendance(ctx) {
 
         <section data-payroll-panel="attendance" hidden>
           <div class="aya-payroll-grid">
-            ${isOwner ? `<form id="attendanceBackfillForm" class="aya-payroll-card aya-payroll-form aya-attendance-backfill">
+            ${isOwner ? `<details class="aya-payroll-card aya-owner-tools">
+              <summary>KHUSUS OWNER: Input Absensi Susulan</summary>
+              <form id="attendanceBackfillForm" class="aya-payroll-form aya-attendance-backfill">
               <div class="aya-card-title">
                 <div>
                   <span class="aya-eyebrow">FORM SEKALI PAKAI · KHUSUS OWNER</span>
@@ -539,82 +558,115 @@ export async function renderPayrollAttendance(ctx) {
               <label>Keterangan
                 <input name="notes" value="Absensi susulan oleh Owner" placeholder="Keterangan absensi susulan">
               </label>
-              <button id="saveAttendanceBackfill" class="primary-button full" ${employees.length ? '' : 'disabled'}>SIMPAN ABSENSI SUSULAN KE FIREBASE</button>
-            </form>` : ''}
+                <button id="saveAttendanceBackfill" class="primary-button full" ${employees.length ? '' : 'disabled'}>SIMPAN ABSENSI SUSULAN</button>
+              </form>
+            </details>` : ''}
 
-            <form id="attendanceV3Form" class="aya-payroll-card aya-payroll-form">
+            <form id="attendanceV3Form" class="aya-payroll-card aya-payroll-form aya-attendance-simple-form">
               <div class="aya-card-title">
-                <div><span class="aya-eyebrow">WAKTU DEVICE</span><h3>Catat Absensi & Gaji Berjalan</h3></div>
+                <div>
+                  <span class="aya-eyebrow">ABSENSI HARI INI</span>
+                  <h3>Absen Masuk &amp; Pulang</h3>
+                  <p>Pastikan memilih nama sendiri sebelum menekan tombol.</p>
+                </div>
               </div>
-              <div class="aya-stamp">
+              <label class="full aya-attendance-employee-picker">
+                <span>1. PILIH NAMA KARYAWAN</span>
+                <select name="employeeId" required>
+                  ${employees.map(employee => `<option value="${escapeHTML(employee.id)}" ${String(employee.id) === String(selectedAttendanceEmployeeId) ? 'selected' : ''}>${escapeHTML(employee.name)}</option>`).join('')}
+                </select>
+                <small>Nama yang dipilih: <strong>${escapeHTML(selectedAttendanceEmployee?.name || 'Belum ada karyawan')}</strong></small>
+              </label>
+              <div class="aya-stamp full">
                 <div><span>TANGGAL DEVICE</span><strong data-device-date>${stamp.date}</strong></div>
                 <div><span>JAM DEVICE</span><strong data-device-time>${stamp.time}</strong></div>
                 <div><span>NAMA DEVICE</span><strong>${escapeHTML(deviceName)}</strong></div>
               </div>
-              <label>Nama Karyawan
-                <select name="employeeId" required>
-                  ${employees.map(employee => `<option value="${escapeHTML(employee.id)}" ${String(employee.id) === String(selectedAttendanceEmployeeId) ? 'selected' : ''}>${escapeHTML(employee.name)}</option>`).join('')}
-                </select>
-              </label>
-              <label>Tanggal Absensi
-                <input name="date" type="date" value="${escapeHTML(attendanceToday?.date || stamp.date)}" readonly>
-              </label>
-              <label>Jam Masuk
-                <input name="checkIn" type="text" value="${escapeHTML(attendanceToday?.checkIn || '--:--:--')}" readonly tabindex="-1">
-              </label>
-              <label>Jam Pulang
-                <input name="checkOut" type="text" value="${escapeHTML(attendanceToday?.checkOut || '--:--:--')}" readonly tabindex="-1">
-              </label>
-              <label>Total Jam
-                <input name="hoursWorked" value="${number(attendanceToday?.hoursWorked).toFixed(2)}" readonly tabindex="-1">
-              </label>
-              <div class="aya-attendance-live full" data-state="${attendanceCompleted ? 'completed' : attendanceStillOpen ? 'working' : 'waiting'}">
-                <div><span>STATUS ABSENSI REAL-TIME</span><strong>${attendanceCompleted ? 'ABSENSI HARI INI SELESAI' : attendanceStillOpen ? 'SUDAH MASUK · BELUM PULANG' : 'BELUM MENCATAT JAM MASUK'}</strong></div>
-                <small>Jam diambil langsung dari waktu device saat tombol ditekan dan tidak dapat diedit.</small>
+              <div class="aya-attendance-steps full" aria-label="Langkah absensi">
+                <article class="done"><b>1</b><span>PILIH NAMA</span><small>${escapeHTML(selectedAttendanceEmployee?.name || '-')}</small></article>
+                <article class="${attendanceToday?.checkIn ? 'done' : 'active'}"><b>2</b><span>ABSEN MASUK</span><small>${escapeHTML(attendanceToday?.checkIn || 'Belum')}</small></article>
+                <article class="${attendanceCompleted ? 'done' : attendanceStillOpen ? 'active' : ''}"><b>3</b><span>ABSEN PULANG</span><small>${escapeHTML(attendanceToday?.checkOut || 'Belum')}</small></article>
               </div>
-              <section class="aya-daily-payroll-summary full">
-                <div class="aya-daily-total-list">
-                  <article>
-                    <div><span>Total Gaji per hari ini</span><small>Total gaji setelah pembayaran gaji lunas sebelumnya.</small></div>
-                    <strong id="attendanceTotalSalary">${rupiah(selectedSalarySummary.totalSalary)}</strong>
-                  </article>
-                  <article>
-                    <div><span>Total Kasbon per hari ini</span><small>Total kasbon setelah potongan gaji sebelumnya.</small></div>
-                    <strong id="attendanceTotalCashAdvance">${rupiah(selectedSalarySummary.totalCashAdvance)}</strong>
-                  </article>
-                  <article class="aya-daily-net-row">
-                    <div><span>Total Gaji Bersih per hari ini</span><small>Total gaji setelah dikurangi seluruh kasbon berjalan.</small></div>
-                    <strong id="attendanceTotalNetSalary">${rupiah(selectedSalarySummary.totalNetSalary)}</strong>
-                  </article>
-                </div>
-                <div class="aya-latest-cash-advance">
-                  <span>KASBON BARU</span>
-                  <strong id="attendanceLatestCashAdvance">${rupiah(selectedSalarySummary.latestCashAdvance)}</strong>
-                  <span>TANGGAL KASBON</span>
-                  <strong id="attendanceLatestCashAdvanceDate">${escapeHTML(selectedSalarySummary.latestCashAdvanceDate)}</strong>
-                </div>
+              <section class="aya-attendance-time-cards full">
+                <article>
+                  <span>JAM MASUK</span>
+                  <strong>${escapeHTML(attendanceToday?.checkIn || '--:--:--')}</strong>
+                </article>
+                <article>
+                  <span>JAM PULANG</span>
+                  <strong>${escapeHTML(attendanceToday?.checkOut || '--:--:--')}</strong>
+                </article>
+                <article>
+                  <span>TOTAL JAM</span>
+                  <strong>${number(attendanceToday?.hoursWorked).toFixed(2)}</strong>
+                </article>
               </section>
-              <button id="clockInNow" type="button" class="secondary-button full" ${employees.length && !attendanceToday ? '' : 'disabled'}>CATAT JAM MASUK SEKARANG</button>
-              <label>Gaji Per Hari
-                <input name="dailyWage" inputmode="numeric" value="0" ${isOwner ? '' : 'readonly'}>
-              </label>
-              <label>Kasbon Baru
-                <input name="cashAdvanceGiven" inputmode="numeric" value="0">
-              </label>
-              <label>Bonus
-                <input name="bonus" inputmode="numeric" value="0">
-              </label>
-              <label>Sisa Gaji Berjalan
-                <input name="runningSalaryAfterCashAdvance" value="${rupiah(0)}" readonly>
-              </label>
-              <label class="full">Keterangan
-                <input name="notes" placeholder="Contoh: masuk kerja, lembur, izin, atau kasbon">
-              </label>
-              <div class="aya-wage-preview full">
-                <span>Gaji Bersih Hari Ini</span>
-                <strong id="attendanceNetPreview">${rupiah(0)}</strong>
+              <div class="aya-attendance-technical-fields" aria-hidden="true">
+                <input name="date" type="date" value="${escapeHTML(attendanceToday?.date || stamp.date)}" readonly tabindex="-1">
+                <input name="checkIn" type="text" value="${escapeHTML(attendanceToday?.checkIn || '--:--:--')}" readonly tabindex="-1">
+                <input name="checkOut" type="text" value="${escapeHTML(attendanceToday?.checkOut || '--:--:--')}" readonly tabindex="-1">
+                <input name="hoursWorked" value="${number(attendanceToday?.hoursWorked).toFixed(2)}" readonly tabindex="-1">
               </div>
-              <button id="saveAttendanceV3" class="primary-button full" ${employees.length && attendanceStillOpen ? '' : 'disabled'}>CATAT JAM PULANG &amp; SIMPAN GAJI</button>
+              <div class="aya-attendance-live full" data-state="${attendanceCompleted ? 'completed' : attendanceStillOpen ? 'working' : 'waiting'}">
+                <div><span>STATUS ${escapeHTML(selectedAttendanceEmployee?.name || 'KARYAWAN')}</span><strong>${attendanceCompleted ? '✅ ABSENSI HARI INI SUDAH SELESAI' : attendanceStillOpen ? '🟠 SUDAH MASUK · NANTI TEKAN ABSEN PULANG' : '⚪ BELUM ABSEN MASUK'}</strong></div>
+                <small>Jam tercatat otomatis dari device dan tidak dapat diketik manual.</small>
+              </div>
+              <div class="aya-attendance-action-box full">
+                <strong>2. TEKAN TOMBOL SESUAI STATUS</strong>
+                <button id="clockInNow" type="button" class="aya-attendance-main-button aya-clock-in-button" ${employees.length && !attendanceToday ? '' : 'disabled'} ${attendanceStillOpen || attendanceCompleted ? 'hidden' : ''}>🟢 ABSEN MASUK SEKARANG</button>
+                <button id="saveAttendanceV3" class="aya-attendance-main-button aya-clock-out-button" ${employees.length && attendanceStillOpen ? '' : 'disabled'} ${attendanceStillOpen ? '' : 'hidden'}>🔴 ABSEN PULANG SEKARANG</button>
+                ${attendanceCompleted ? '<div class="aya-attendance-finished">✅ Tidak perlu menekan tombol lagi. Absensi hari ini sudah lengkap.</div>' : ''}
+                <small>Setelah tombol ditekan, tunggu sampai muncul pesan berhasil.</small>
+              </div>
+              <details class="aya-attendance-admin-fields full">
+                <summary>Gaji, Kasbon, Bonus &amp; Keterangan (buka jika diperlukan)</summary>
+                <div class="aya-attendance-admin-grid">
+                  <label>Gaji Per Hari
+                    <input name="dailyWage" inputmode="numeric" value="0" ${isOwner ? '' : 'readonly'}>
+                  </label>
+                  <label>Kasbon Baru
+                    <input name="cashAdvanceGiven" inputmode="numeric" value="0">
+                  </label>
+                  <label>Bonus
+                    <input name="bonus" inputmode="numeric" value="0">
+                  </label>
+                  <label>Sisa Gaji Berjalan
+                    <input name="runningSalaryAfterCashAdvance" value="${rupiah(0)}" readonly>
+                  </label>
+                  <label class="full">Keterangan
+                    <input name="notes" placeholder="Contoh: lembur, izin, kasbon, atau bonus">
+                  </label>
+                  <div class="aya-wage-preview full">
+                    <span>Gaji Bersih Hari Ini</span>
+                    <strong id="attendanceNetPreview">${rupiah(0)}</strong>
+                  </div>
+                </div>
+              </details>
+              <details class="aya-attendance-salary-summary full">
+                <summary>Lihat Ringkasan Gaji &amp; Kasbon ${escapeHTML(selectedAttendanceEmployee?.name || '')}</summary>
+                <section class="aya-daily-payroll-summary">
+                  <div class="aya-daily-total-list">
+                    <article>
+                      <div><span>Total Gaji</span><small>Setelah pembayaran gaji lunas sebelumnya.</small></div>
+                      <strong id="attendanceTotalSalary">${rupiah(selectedSalarySummary.totalSalary)}</strong>
+                    </article>
+                    <article>
+                      <div><span>Total Kasbon</span><small>Setelah potongan sebelumnya.</small></div>
+                      <strong id="attendanceTotalCashAdvance">${rupiah(selectedSalarySummary.totalCashAdvance)}</strong>
+                    </article>
+                    <article class="aya-daily-net-row">
+                      <div><span>Sisa Gaji Bersih</span><small>Total gaji dikurangi kasbon berjalan.</small></div>
+                      <strong id="attendanceTotalNetSalary">${rupiah(selectedSalarySummary.totalNetSalary)}</strong>
+                    </article>
+                  </div>
+                  <div class="aya-latest-cash-advance">
+                    <span>KASBON TERBARU</span>
+                    <strong id="attendanceLatestCashAdvance">${rupiah(selectedSalarySummary.latestCashAdvance)}</strong>
+                    <span>TANGGAL KASBON</span>
+                    <strong id="attendanceLatestCashAdvanceDate">${escapeHTML(selectedSalarySummary.latestCashAdvanceDate)}</strong>
+                  </div>
+                </section>
+              </details>
             </form>
 
             <article class="aya-payroll-card">
@@ -938,7 +990,7 @@ export async function renderPayrollAttendance(ctx) {
           console.error(error);
           ctx.notify(error.message || 'Absensi susulan gagal disimpan ke Firebase.', 'error');
           button.disabled = false;
-          button.textContent = 'SIMPAN ABSENSI SUSULAN KE FIREBASE';
+          button.textContent = 'SIMPAN ABSENSI SUSULAN';
         } finally {
           saving = false;
         }
@@ -1002,6 +1054,9 @@ export async function renderPayrollAttendance(ctx) {
       if (attendanceTodayFor(employee, currentStamp.date)) {
         return ctx.notify('Absensi karyawan ini untuk hari ini sudah tercatat.', 'error');
       }
+      if (!window.confirm(
+        `Pastikan nama sudah benar. Catat ABSEN MASUK untuk ${employee.name} sekarang?`
+      )) return;
 
       const item = {
         attendanceV3: true,
@@ -1065,7 +1120,7 @@ export async function renderPayrollAttendance(ctx) {
         console.error(error);
         ctx.notify(error.message || 'Jam masuk gagal disimpan.', 'error');
         clockInButton.disabled = false;
-        clockInButton.textContent = 'CATAT JAM MASUK SEKARANG';
+        clockInButton.textContent = '🟢 ABSEN MASUK SEKARANG';
       } finally {
         saving = false;
       }
@@ -1083,6 +1138,9 @@ export async function renderPayrollAttendance(ctx) {
       if (!openAttendance?.id || !openAttendance.checkIn || openAttendance.checkOut) {
         return ctx.notify('Catat Jam Masuk terlebih dahulu sebelum mencatat Jam Pulang.', 'error');
       }
+      if (!window.confirm(
+        `Catat ABSEN PULANG untuk ${employee.name} sekarang?`
+      )) return;
 
       const cashAdvanceGiven = number(attendanceForm.elements.cashAdvanceGiven.value);
       const oldCashAdvance = number(employee.cashAdvance);
@@ -1167,7 +1225,7 @@ export async function renderPayrollAttendance(ctx) {
         console.error(error);
         ctx.notify(error.message || 'Jam pulang gagal disimpan.', 'error');
         button.disabled = false;
-        button.textContent = 'CATAT JAM PULANG & SIMPAN GAJI';
+        button.textContent = '🔴 ABSEN PULANG SEKARANG';
       } finally {
         saving = false;
       }
