@@ -151,6 +151,48 @@ function saleTimestamp(sale) {
   return 0;
 }
 
+function officialInvoicePart(sale) {
+  const invoice = text(
+    sale?.invoice
+    || sale?.clientTransactionId
+    || ''
+  ).toUpperCase();
+  const match = invoice.match(/^([A-Z0-9]+)-(\d{6,})$/);
+
+  return match
+    ? { prefix: match[1], sequence: Number(match[2]) }
+    : null;
+}
+
+function compareSalesNewestFirst(a, b) {
+  const first = officialInvoicePart(a);
+  const second = officialInvoicePart(b);
+
+  /*
+   * Untuk cabang/prefix yang sama, nomor Firebase berurutan adalah acuan
+   * paling stabil. Ini mencegah jam device kasir yang berbeda membuat nota
+   * resmi tampak acak di laporan.
+   */
+  if (first && second && first.prefix === second.prefix) {
+    const sequenceDifference = second.sequence - first.sequence;
+    if (sequenceDifference) return sequenceDifference;
+  }
+
+  const timeDifference = saleTimestamp(b) - saleTimestamp(a);
+  if (timeDifference) return timeDifference;
+
+  if (first && second) {
+    const sequenceDifference = second.sequence - first.sequence;
+    if (sequenceDifference) return sequenceDifference;
+  }
+
+  return text(b?.invoice || b?.id).localeCompare(
+    text(a?.invoice || a?.id),
+    'id',
+    { numeric: true }
+  );
+}
+
 function saleDate(sale) {
   return localDate(saleTimestamp(sale), sale.date);
 }
@@ -806,7 +848,7 @@ export async function renderReports(ctx) {
 
         return haystack.includes(query);
       })
-      .sort((a, b) => saleTimestamp(b) - saleTimestamp(a));
+      .sort(compareSalesNewestFirst);
   };
 
   const renderNotes = () => {

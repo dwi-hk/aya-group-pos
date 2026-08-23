@@ -56,6 +56,32 @@ function saveLocalSettings(settings) {
   }
 }
 
+function directPrinterIsReady(settings = {}) {
+  const mode = String(settings.directPrinterMode || 'auto').toLowerCase();
+
+  if (mode === 'browser' || !window.isSecureContext) return false;
+
+  const serialReady = (
+    'serial' in navigator
+    && Boolean(settings.directPrinterSerialFingerprint)
+  );
+  const bleReady = (
+    'bluetooth' in navigator
+    && Boolean(settings.directPrinterBleName)
+  );
+
+  if (mode === 'serial') return serialReady;
+  if (mode === 'ble') return bleReady;
+
+  if (mode === 'auto') {
+    if (settings.directPrinterTransport === 'serial') return serialReady;
+    if (settings.directPrinterTransport === 'ble') return bleReady;
+    return serialReady || bleReady;
+  }
+
+  return false;
+}
+
 export function receiptHTML(
   sale,
   receiptSettings = {}
@@ -291,8 +317,14 @@ export function printReceipt(sale) {
   const local = normalizeSettings(localSettings());
   const mode = String(local.directPrinterMode || 'auto').toLowerCase();
 
-  // Mode browser mempertahankan mekanisme cetak lama dengan dialog sistem.
-  if (mode === 'browser') {
+  /*
+   * Izin Web Serial / Web Bluetooth melekat pada browser dan perangkat,
+   * bukan pada akun POS. Pengaturan printer Owner dapat terbaca oleh akun
+   * Kasir/Admin, tetapi perangkat mereka belum tentu pernah diberi izin.
+   * Dalam kondisi tersebut gunakan dialog cetak browser agar tombol CETAK
+   * tetap bekerja di mode Tablet, HP, dan akun selain Owner.
+   */
+  if (mode === 'browser' || !directPrinterIsReady(local)) {
     return browserPrintReceipt(sale);
   }
 
