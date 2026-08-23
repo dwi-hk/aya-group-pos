@@ -293,7 +293,7 @@ onAuthStateChanged(auth, nextUser => {
     detail: nextUser
   }));
 
-  if (nextUser && navigator.onLine) flushQueue();
+  if (nextUser) flushQueue();
 });
 
 onValue(ref(db, '.info/connected'), snapshot => {
@@ -311,7 +311,10 @@ onValue(ref(db, '.info/connected'), snapshot => {
 });
 
 window.addEventListener('online', () => {
-  connected = true;
+  /*
+   * Jangan menganggap event browser sebagai bukti Firebase sudah siap.
+   * Listener .info/connected di atas yang menetapkan connected=true.
+   */
   flushQueue();
 });
 
@@ -1312,6 +1315,29 @@ function queue(operation) {
   }));
 }
 
+function waitForFirebaseConnection(timeoutMs = 10000) {
+  if (connected) return Promise.resolve(true);
+
+  return new Promise(resolve => {
+    let finished = false;
+
+    const finish = result => {
+      if (finished) return;
+      finished = true;
+      window.removeEventListener('aya-connection', handleConnection);
+      clearTimeout(timer);
+      resolve(result);
+    };
+
+    const handleConnection = event => {
+      if (event.detail?.connected) finish(true);
+    };
+
+    const timer = window.setTimeout(() => finish(false), timeoutMs);
+    window.addEventListener('aya-connection', handleConnection);
+  });
+}
+
 async function remoteWrite(operation) {
   if (operation.type === 'legacySet') {
     return set(
@@ -1381,7 +1407,7 @@ async function write(operation, { silent = false } = {}) {
   }
 
   try {
-    if (!navigator.onLine) throw new Error('offline');
+    if (!connected) throw new Error('firebase-disconnected');
 
     await remoteWrite(operation);
 
@@ -1448,14 +1474,27 @@ export async function reserveInvoiceNumber(branch = {}) {
     throw new Error('Cabang aktif tidak valid. Nomor nota belum dibuat.');
   }
 
-  if (!auth.currentUser) {
+  await auth.authStateReady();
+
+  const currentUser = auth.currentUser;
+
+  if (!currentUser) {
     throw new Error('Silakan login kembali sebelum menyimpan transaksi.');
   }
 
-  if (!navigator.onLine) {
+  try {
+    await currentUser.getIdToken();
+  } catch (error) {
+    console.error('Sesi login Firebase belum siap:', error);
+    throw new Error('Sesi login belum siap. Silakan login kembali.');
+  }
+
+  const firebaseReady = await waitForFirebaseConnection();
+
+  if (!firebaseReady) {
     throw new Error(
-      'Nomor nota berurutan membutuhkan koneksi internet. '
-      + 'Sambungkan internet lalu simpan kembali.'
+      'Chrome belum terhubung ke Firebase. Periksa internet, '
+      + 'lalu tekan SIMPAN kembali.'
     );
   }
 
@@ -1469,9 +1508,23 @@ export async function reserveInvoiceNumber(branch = {}) {
     );
   } catch (error) {
     console.error('Pembuatan nomor nota berurutan gagal:', error);
+
+    const reason = String(
+      error?.code
+      || error?.message
+      || error
+    ).toLowerCase();
+
+    if (reason.includes('permission')) {
+      throw new Error(
+        'Akun ini belum mendapat izin membuat nomor nota. '
+        + 'Silakan keluar, login kembali, lalu coba SIMPAN lagi.'
+      );
+    }
+
     throw new Error(
-      'Nomor nota belum dapat dibuat. Periksa koneksi dan Firebase Rules, '
-      + 'lalu coba simpan kembali.'
+      'Nomor nota belum dapat dibuat. Periksa koneksi Firebase, '
+      + 'lalu tekan SIMPAN kembali.'
     );
   }
 
@@ -1501,7 +1554,7 @@ async function legacyWrite(
   }
 
   try {
-    if (!navigator.onLine) throw new Error('offline');
+    if (!connected) throw new Error('firebase-disconnected');
 
     await remoteWrite({
       type,
@@ -1729,7 +1782,7 @@ async function stockTransaction(
   }
 
   try {
-    if (!navigator.onLine) throw new Error('offline');
+    if (!connected) throw new Error('firebase-disconnected');
 
     return await runTransaction(
       ref(db, path),
@@ -1831,7 +1884,7 @@ export async function atomicStock(
 }
 
 export async function flushQueue() {
-  if (!navigator.onLine || !auth.currentUser) return;
+  if (!connected || !auth.currentUser) return;
 
   const rows = JSON.parse(
     localStorage.getItem(QUEUE_KEY) || '[]'
