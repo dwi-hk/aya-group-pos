@@ -3,7 +3,7 @@ import {
   atomicStock,
   mirrorLegacySale,
   stockForBranch,
-  reserveInvoiceNumber
+  saveSaleWithInvoice
 } from './store.js';
 import { getCachedProducts, productBelongsToBranch } from './product-cache.js';
 import { rupiah, number, escapeHTML, uid, sum } from './utils.js';
@@ -1231,9 +1231,9 @@ export async function renderPOS(ctx) {
     const warnings = [];
 
     try {
-      invoice = await reserveInvoiceNumber(ctx.branch);
-      sale.invoice = invoice;
-      sale.clientTransactionId = invoice;
+      result = await saveSaleWithInvoice(ctx.branch, sale);
+      invoice = result.invoice;
+      Object.assign(sale, result.sale);
       draftInvoice = invoice;
       updateDraftIdentity();
 
@@ -1242,7 +1242,6 @@ export async function renderPOS(ctx) {
        * Setelah berhasil, kegagalan proses tambahan tidak boleh membuat
        * pengguna menekan Simpan lagi dan menggandakan transaksi.
        */
-      result = await pushData(`sales/${ctx.branch.id}`, sale);
       mainSaleSaved = true;
       currentPaymentSaved = true;
       lastSavedSale = {

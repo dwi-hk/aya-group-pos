@@ -1463,7 +1463,31 @@ export function pushData(path, value, options = {}) {
   }, options);
 }
 
-export async function reserveInvoiceNumber(branch = {}) {
+function highestInvoiceSequence(rows, prefix) {
+  let highest = 0;
+
+  objectEntries(rows).forEach(([storageId, row]) => {
+    const candidates = [
+      row?.invoice,
+      row?.clientTransactionId,
+      row?.id,
+      storageId
+    ];
+
+    candidates.forEach(candidate => {
+      const match = String(candidate || '')
+        .trim()
+        .toUpperCase()
+        .match(new RegExp(`^${prefix}-(\\d+)$`));
+
+      if (match) highest = Math.max(highest, Math.floor(number(match[1])));
+    });
+  });
+
+  return highest;
+}
+
+export async function saveSaleWithInvoice(branch = {}, sale = {}) {
   const branchId = String(branch.id || '').trim();
   const prefix = String(branch.code || 'AYA')
     .trim()
@@ -1471,7 +1495,7 @@ export async function reserveInvoiceNumber(branch = {}) {
     .replace(/[^A-Z0-9]+/g, '') || 'AYA';
 
   if (!branchId) {
-    throw new Error('Cabang aktif tidak valid. Nomor nota belum dibuat.');
+    throw new Error('Cabang aktif tidak valid. Transaksi belum disimpan.');
   }
 
   await auth.authStateReady();
@@ -1498,43 +1522,96 @@ export async function reserveInvoiceNumber(branch = {}) {
     );
   }
 
-  let result;
+  const salesPath = `${ROOT}/sales/${branchId}`;
+  const counterPath = `${ROOT}/invoiceCounters/${branchId}`;
+  let salesSnapshot;
+  let counterSnapshot;
 
   try {
-    result = await runTransaction(
-      ref(db, `${ROOT}/invoiceCounters/${branchId}`),
-      current => Math.max(0, Math.floor(number(current))) + 1,
-      { applyLocally: false }
-    );
+    [salesSnapshot, counterSnapshot] = await Promise.all([
+      get(ref(db, salesPath)),
+      get(ref(db, counterPath)).catch(() => null)
+    ]);
   } catch (error) {
-    console.error('Pembuatan nomor nota berurutan gagal:', error);
-
-    const reason = String(
-      error?.code
-      || error?.message
-      || error
-    ).toLowerCase();
-
-    if (reason.includes('permission')) {
-      throw new Error(
-        'Akun ini belum mendapat izin membuat nomor nota. '
-        + 'Silakan keluar, login kembali, lalu coba SIMPAN lagi.'
-      );
-    }
+    console.error('Pembacaan nomor nota terakhir gagal:', error);
 
     throw new Error(
-      'Nomor nota belum dapat dibuat. Periksa koneksi Firebase, '
+      'Nomor nota terakhir belum dapat dibaca. Periksa koneksi, '
       + 'lalu tekan SIMPAN kembali.'
     );
   }
 
-  const sequence = Math.floor(number(result.snapshot?.val()));
+  let sequence = Math.max(
+    highestInvoiceSequence(salesSnapshot?.val(), prefix),
+    Math.floor(number(counterSnapshot?.val()))
+  ) + 1;
 
-  if (!result.committed || sequence < 1) {
-    throw new Error('Nomor nota gagal dipesan. Silakan coba simpan kembali.');
+  for (let attempt = 0; attempt < 50; attempt++) {
+    const invoice = `${prefix}-${String(sequence).padStart(6, '0')}`;
+    const savedSale = {
+      ...sale,
+      id: invoice,
+      invoice,
+      clientTransactionId: invoice,
+      createdAt: sale.createdAt || Date.now(),
+      updatedAt: Date.now()
+    };
+    let result;
+
+    try {
+      result = await runTransaction(
+        ref(db, `${salesPath}/${invoice}`),
+        current => current === null ? savedSale : undefined,
+        { applyLocally: false }
+      );
+    } catch (error) {
+      console.error('Penyimpanan nota berurutan gagal:', error);
+
+      const reason = String(
+        error?.code
+        || error?.message
+        || error
+      ).toLowerCase();
+
+      if (reason.includes('permission')) {
+        throw new Error(
+          'Sesi Kasir/Supervisor belum dikenali Firebase. '
+          + 'Silakan keluar, login kembali, lalu tekan SIMPAN.'
+        );
+      }
+
+      throw new Error(
+        'Transaksi belum dapat disimpan. Periksa koneksi Firebase, '
+        + 'lalu tekan SIMPAN kembali.'
+      );
+    }
+
+    if (result.committed) {
+      const path = `sales/${branchId}/${invoice}`;
+      const local = loadLocal();
+
+      setNested(local, localPath(path), savedSale);
+      saveLocal(local);
+      emitLocal(`sales/${branchId}`);
+      announceChange(`sales/${branchId}`);
+
+      return {
+        ok: true,
+        source: 'firebase',
+        queued: false,
+        key: invoice,
+        invoice,
+        sale: savedSale
+      };
+    }
+
+    /* Kasir lain sudah memakai nomor ini; lanjut ke nomor berikutnya. */
+    sequence++;
   }
 
-  return `${prefix}-${String(sequence).padStart(6, '0')}`;
+  throw new Error(
+    'Nomor nota sedang dipakai transaksi lain. Silakan tekan SIMPAN kembali.'
+  );
 }
 
 async function legacyWrite(
