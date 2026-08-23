@@ -1,0 +1,47 @@
+AYA POS v2.20.0 — ABSENSI KARYAWAN LEBIH MUDAH
+=================================================
+
+PERUBAHAN UTAMA
+1. Menu Karyawan sekarang dipisah menjadi:
+   - Data Karyawan
+   - Absensi Karyawan
+   - Gaji & Kasbon
+
+2. Alur Absensi Karyawan:
+   - Pilih nama sendiri.
+   - Tekan ABSEN MASUK SEKARANG saat datang.
+   - Tekan ABSEN PULANG SEKARANG saat selesai bekerja.
+   - Setelah selesai, muncul status hijau bahwa absensi hari ini lengkap.
+
+3. Jam masuk dan jam pulang tetap diambil otomatis dari waktu device.
+   Karyawan tidak dapat mengetik atau mengubah jam secara manual.
+
+4. Gaji, kasbon, bonus, dan keterangan berada di bagian lipat agar layar
+   Absensi tetap sederhana. Buka bagian tersebut hanya jika diperlukan.
+
+5. Input Absensi Susulan tetap tersedia khusus Owner dalam bagian lipat.
+
+6. Data Karyawan dibuat lebih jelas dengan tombol:
+   - TAMBAH KARYAWAN BARU
+   - Edit
+   - Hapus
+
+7. Perbaikan sebelumnya tetap disertakan:
+   - Nomor nota berurutan.
+   - Laporan nota terbaru berada paling atas.
+   - Jam laporan memakai format 24 jam.
+
+CARA UNGGAH KE GITHUB
+1. Ekstrak file ZIP.
+2. Buka repository dwi-hk/aya-group-pos.
+3. Unggah semua file dan folder hasil ekstrak ke folder utama repository.
+4. Pertahankan susunan folder js dan css.
+5. Pilih Replace jika GitHub meminta mengganti file lama.
+6. Simpan perubahan dengan Commit changes.
+
+CATATAN
+- Paket ini tidak berisi folder tests.
+- Paket ini tidak berisi deploy.bat.
+- Data karyawan, absensi, gaji, kasbon, dan transaksi lama tidak dihapus.
+- File database.rules.json tetap perlu diterapkan melalui proses Firebase
+  yang biasa digunakan agar aturan nomor nota berurutan ikut aktif.

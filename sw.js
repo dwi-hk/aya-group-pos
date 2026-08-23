@@ -1,4 +1,4 @@
-const CACHE = 'aya-pos-v2.19.0-sequential-invoice';
+const CACHE = 'aya-pos-v2.20.0-simple-attendance';
 
 const ASSETS = [
   './',
@@ -13,6 +13,7 @@ const ASSETS = [
   './css/reports-v2.10.1.css',
   './css/master-profit-v2.10.6.css',
   './css/kasir-gaji-v2.11.3.css',
+  './css/attendance-simple-v2.20.0.css',
   './css/kasir-profesional-v2.12.0.css',
   './css/kasir-mart-v2.15.1.css',
   './css/kasir-flow-v2.18.0.css',
