@@ -1,0 +1,35 @@
+AYA POS v2.20.1 — PERBAIKAN CETAK DAN URUTAN NOTA
+=================================================
+
+HASIL PERBAIKAN
+1. Tombol CETAK tetap dapat digunakan dari tampilan Kasir Versi Tablet.
+2. Akun Owner, Supervisor/Admin, dan Kasir dapat mencetak nota setelah
+   transaksi berhasil disimpan.
+3. Perangkat yang sudah terhubung ke direct printer tetap mencetak langsung.
+4. Tablet, HP, atau akun/perangkat yang belum diberi izin direct printer
+   otomatis memakai dialog cetak browser agar cetak tidak gagal.
+5. Laporan Per Nota menampilkan nomor resmi terbaru di atas untuk cabang
+   yang sama. Urutan nomor Firebase tidak bergantung pada jam device kasir.
+6. Nomor nota berurutan v2.19.0 tetap dipertahankan dan tidak direset.
+
+FILE YANG PERLU DI-REPLACE DI GITHUB
+- index.html
+- sw.js
+- js/print.js
+- js/reports.js
+
+Upload juga file BACA-SAYA-v2.20.1.txt ini ke folder utama bila diinginkan.
+
+CARA TES SETELAH POS ONLINE DIPERBARUI
+1. Tutup semua tab AYA POS, buka kembali, lalu tekan Ctrl+F5 satu kali.
+2. Login dengan akun Kasir atau Supervisor/Admin.
+3. Pilih Kasir Versi Tablet, simpan satu transaksi uji, lalu tekan CETAK.
+4. Jika direct printer belum terhubung di perangkat tersebut, dialog cetak
+   browser harus terbuka.
+5. Login sebagai Owner dan buka Laporan Penjualan > Per Nota.
+6. Pastikan nomor nota terbaru berada di baris paling atas.
+
+CATATAN
+- Tidak menghapus atau mengubah transaksi lama.
+- Tidak mengubah struktur database.
+- Tidak mengubah hak Edit/Hapus/Batalkan yang khusus Owner.

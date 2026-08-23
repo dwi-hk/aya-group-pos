@@ -1,4 +1,4 @@
-const CACHE = 'aya-pos-v2.20.0-simple-attendance';
+const CACHE = 'aya-pos-v2.20.1-print-and-invoice-order-fix';
 
 const ASSETS = [
   './',
