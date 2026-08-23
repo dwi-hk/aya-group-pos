@@ -25,7 +25,7 @@ import {
   renderDocuments
 } from './backoffice.js';
 import { renderPayrollAttendance } from './payroll-v2.11.3.js?v=2.20.0';
-import { renderReports } from './reports.js';
+import { renderReports } from './reports.js?v=2.20.5';
 import { renderCashReport } from './cash.js';
 import { renderKitchen } from './kitchen.js';
 import { renderUsers } from './users.js';
@@ -73,6 +73,7 @@ let branches = [];
 let currentRoute = 'users';
 let navigationSequence = 0;
 let warmupHandle = null;
+let viewCleanupHandlers = [];
 
 let user = {
   uid: 'guest',
@@ -395,6 +396,11 @@ function context(viewHost = rootHost) {
     dialog,
     setUser,
     navigate,
+    onCleanup: callback => {
+      if (typeof callback === 'function') {
+        viewCleanupHandlers.push(callback);
+      }
+    },
     refreshBranches: loadBranches,
     refreshData: paths => {
       invalidateDataCache(paths || 'all');
@@ -514,6 +520,17 @@ function buildNav() {
 }
 
 function clearViewHandlers() {
+  const cleanupHandlers = viewCleanupHandlers;
+  viewCleanupHandlers = [];
+
+  cleanupHandlers.forEach(callback => {
+    try {
+      callback();
+    } catch (error) {
+      console.warn('Pembersihan halaman:', error.message);
+    }
+  });
+
   for (const name of [
     'onclick',
     'onchange',

@@ -771,20 +771,24 @@ function saleIdentity(row) {
   return `row:${row?.branchId || ''}|${row?.id || ''}`;
 }
 
-async function compositeSales() {
+async function compositeSales({ requireFirebase = false } = {}) {
   const branches = branchCache.length
     ? branchCache
     : await getBranches();
+
+  const readSalesSource = requireFirebase
+    ? rawGet
+    : safeRawGet;
 
   /*
    * Perbaikan utama v2.9:
    * laporan penjualan tidak lagi memanggil getProducts().
    * HPP transaksi memakai cost yang sudah tersimpan pada item.
    * Master produk di memori hanya menjadi cadangan bila sudah pernah dimuat.
-   */
+  */
   const [legacy, newRows] = await Promise.all([
-    safeRawGet('transaksi'),
-    safeRawGet(`${ROOT}/sales`)
+    readSalesSource('transaksi'),
+    readSalesSource(`${ROOT}/sales`)
   ]);
 
   const byIdentity = new Map();
@@ -1095,12 +1099,16 @@ async function legacyStats() {
   return counts;
 }
 
-async function compositeRead(path, force = false) {
+async function compositeRead(
+  path,
+  force = false,
+  requireFirebase = false
+) {
   const [base, ...rest] = parts(path);
   const sub = rest.join('/');
 
   if (base === 'sales') {
-    const value = await compositeSales();
+    const value = await compositeSales({ requireFirebase });
     return {
       handled: true,
       value: sub ? getNested(value, sub) : value
@@ -1193,7 +1201,8 @@ export async function getOnce(
   {
     legacy = [],
     force = false,
-    maxAge
+    maxAge,
+    requireFirebase = false
   } = {}
 ) {
   const key = `once:${path}|legacy:${legacy.join(',')}`;
@@ -1204,7 +1213,11 @@ export async function getOnce(
     ttl,
     async () => {
       try {
-        const composite = await compositeRead(path, force);
+        const composite = await compositeRead(
+          path,
+          force,
+          requireFirebase
+        );
 
         if (composite.handled) {
           firebaseReadable = true;
@@ -1226,6 +1239,8 @@ export async function getOnce(
       } catch (error) {
         firebaseReadable = false;
         console.warn('Firebase read fallback:', error.message);
+
+        if (requireFirebase) throw error;
       }
 
       return getNested(loadLocal(), localPath(path)) ?? null;

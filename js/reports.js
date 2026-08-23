@@ -9,7 +9,8 @@ import {
 import { db } from './firebase-config.js';
 import {
   ref,
-  remove
+  remove,
+  onValue
 } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-database.js';
 import { printReceipt } from './print.js';
 import { audit } from './audit.js';
@@ -26,6 +27,13 @@ import {
 const NOTE_PAGE_SIZE = 30;
 const ITEM_PAGE_SIZE = 60;
 const SEARCH_DELAY = 180;
+const REPORT_TIME_ZONE = 'Asia/Jakarta';
+const REPORT_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  timeZone: REPORT_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit'
+});
 
 function flatten(value) {
   return Object.entries(value || {}).flatMap(([branchId, rows]) =>
@@ -102,11 +110,14 @@ function localDate(value, fallback = '') {
     return text(fallback).slice(0, 10);
   }
 
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
+  const parts = Object.fromEntries(
+    REPORT_DATE_FORMATTER
+      .formatToParts(date)
+      .filter(part => part.type !== 'literal')
+      .map(part => [part.type, part.value])
+  );
 
-  return `${year}-${month}-${day}`;
+  return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
 function timestampOf(value) {
@@ -130,14 +141,15 @@ function timestampOf(value) {
   if (!match) return 0;
 
   const [, day, month, year, hour = '0', minute = '0', second = '0'] = match;
-  const localTimestamp = new Date(
+  /* Waktu transaksi lama disimpan sebagai waktu Indonesia (WIB/UTC+7). */
+  const localTimestamp = Date.UTC(
     Number(year),
     Number(month) - 1,
     Number(day),
-    Number(hour),
+    Number(hour) - 7,
     Number(minute),
     Number(second)
-  ).getTime();
+  );
 
   return Number.isFinite(localTimestamp) ? localTimestamp : 0;
 }
@@ -202,6 +214,7 @@ function dateTime(value) {
   if (!timestamp) return '-';
 
   return new Intl.DateTimeFormat('id-ID', {
+    timeZone: REPORT_TIME_ZONE,
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -308,34 +321,46 @@ function normalizeReceiptSale(sale) {
 }
 
 function presetRange(preset) {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  const todayText = localDate(Date.now());
+  const today = new Date(`${todayText}T00:00:00Z`);
 
   let start = new Date(today);
   let end = new Date(today);
 
   if (preset === 'yesterday') {
-    start.setDate(start.getDate() - 1);
+    start.setUTCDate(start.getUTCDate() - 1);
     end = new Date(start);
   }
 
   if (preset === 'thisWeek') {
-    const weekday = start.getDay() || 7;
-    start.setDate(start.getDate() - weekday + 1);
+    const weekday = start.getUTCDay() || 7;
+    start.setUTCDate(start.getUTCDate() - weekday + 1);
   }
 
   if (preset === 'thisMonth') {
-    start = new Date(today.getFullYear(), today.getMonth(), 1);
+    start = new Date(Date.UTC(
+      today.getUTCFullYear(),
+      today.getUTCMonth(),
+      1
+    ));
   }
 
   if (preset === 'lastMonth') {
-    start = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-    end = new Date(today.getFullYear(), today.getMonth(), 0);
+    start = new Date(Date.UTC(
+      today.getUTCFullYear(),
+      today.getUTCMonth() - 1,
+      1
+    ));
+    end = new Date(Date.UTC(
+      today.getUTCFullYear(),
+      today.getUTCMonth(),
+      0
+    ));
   }
 
   return {
-    start: localDate(start),
-    end: localDate(end)
+    start: start.toISOString().slice(0, 10),
+    end: end.toISOString().slice(0, 10)
   };
 }
 
@@ -447,7 +472,21 @@ export async function renderReports(ctx) {
    * Fokus v2.10.1 hanya laporan penjualan.
    * Tidak membaca purchases, operations, capital, atau products.
    */
-  const salesRaw = await getOnce('sales');
+  let salesRaw;
+
+  try {
+    salesRaw = await getOnce('sales', {
+      force: true,
+      maxAge: 0,
+      requireFirebase: true
+    });
+  } catch (error) {
+    console.error('Sinkronisasi laporan penjualan gagal:', error);
+    throw new Error(
+      'Laporan belum dapat mengambil data terbaru dari Firebase. '
+      + 'Pastikan status Online, lalu buka kembali Laporan Penjualan.'
+    );
+  }
   const flattenedSales = flatten(salesRaw);
   const allSales = dedupeSales(flattenedSales);
   const duplicateRowsIgnored = flattenedSales.length - allSales.length;
@@ -587,6 +626,40 @@ export async function renderReports(ctx) {
 
   const host = ctx.host;
   const content = host.querySelector('#salesReportContent');
+  let liveRefreshTimer = null;
+
+  const scheduleLiveRefresh = () => {
+    clearTimeout(liveRefreshTimer);
+    liveRefreshTimer = window.setTimeout(() => {
+      if (host.isConnected) ctx.refreshData?.(['sales']);
+    }, 350);
+  };
+
+  const watchSalesPath = path => {
+    let initialSnapshotReceived = false;
+
+    return onValue(
+      ref(db, path),
+      () => {
+        if (!initialSnapshotReceived) {
+          initialSnapshotReceived = true;
+          return;
+        }
+
+        scheduleLiveRefresh();
+      },
+      error => console.warn(`Live report ${path}:`, error.message)
+    );
+  };
+
+  const stopLiveV2 = watchSalesPath('ayaGroupV2/sales');
+  const stopLiveLegacy = watchSalesPath('transaksi');
+
+  ctx.onCleanup?.(() => {
+    clearTimeout(liveRefreshTimer);
+    stopLiveV2?.();
+    stopLiveLegacy?.();
+  });
 
   const reportHeader = title => `
     <header class="sales-report-print-header">
@@ -1887,7 +1960,7 @@ export async function renderReports(ctx) {
     }
 
     if (event.target.closest('#salesReportReload')) {
-      ctx.refreshData?.(['sales']);
+      await ctx.refreshData?.(['sales']);
       return;
     }
 
