@@ -1,0 +1,324 @@
+/* AYA POS v2.20.0 — alur Absensi Karyawan yang lebih sederhana. */
+
+.aya-attendance-help{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:10px;
+  margin:13px 0;
+  padding:13px 15px;
+  border:1px solid rgba(245,124,0,.55);
+  border-radius:12px;
+  background:#1c1209;
+  color:#f5f5f5;
+}
+.aya-attendance-help strong{
+  color:#ff9d2f;
+  font-size:.78rem;
+}
+.aya-attendance-help span{
+  padding:7px 10px;
+  border:1px solid #49301b;
+  border-radius:999px;
+  background:#111;
+  font-size:.72rem;
+  font-weight:800;
+}
+.aya-owner-tools{
+  grid-column:1/-1;
+}
+.aya-owner-tools>summary,
+.aya-attendance-admin-fields>summary,
+.aya-attendance-salary-summary>summary{
+  padding:14px 16px;
+  color:#ff9d2f;
+  font-size:.76rem;
+  font-weight:900;
+  cursor:pointer;
+  user-select:none;
+}
+.aya-owner-tools[open]>summary,
+.aya-attendance-admin-fields[open]>summary,
+.aya-attendance-salary-summary[open]>summary{
+  border-bottom:1px solid #49301b;
+  background:#1c1209;
+}
+.aya-owner-tools .aya-attendance-backfill{
+  border:0;
+  border-radius:0;
+  box-shadow:none;
+}
+.aya-attendance-simple-form{
+  border-color:#8a4b12;
+}
+.aya-attendance-employee-picker{
+  display:grid;
+  gap:8px;
+  padding:14px;
+  border:2px solid #f57c00;
+  border-radius:12px;
+  background:#1c1209;
+}
+.aya-attendance-employee-picker>span{
+  color:#ff9d2f;
+  font-size:.78rem;
+  font-weight:900;
+}
+.aya-attendance-employee-picker select{
+  min-height:54px;
+  border:2px solid #f57c00;
+  background:#0c0c0c;
+  color:#fff;
+  font-size:1.05rem;
+  font-weight:900;
+}
+.aya-attendance-employee-picker small{
+  color:#bbb;
+  font-size:.7rem;
+  text-transform:none;
+}
+.aya-attendance-employee-picker small strong{
+  color:#fff;
+}
+.aya-attendance-steps{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:8px;
+  margin:0 16px;
+}
+.aya-attendance-steps article{
+  display:grid;
+  justify-items:center;
+  gap:5px;
+  padding:11px 8px;
+  border:1px solid #3d3d3d;
+  border-radius:10px;
+  background:#111;
+  text-align:center;
+}
+.aya-attendance-steps b{
+  display:grid;
+  width:28px;
+  height:28px;
+  place-items:center;
+  border-radius:50%;
+  background:#333;
+  color:#ddd;
+}
+.aya-attendance-steps span{
+  color:#ccc;
+  font-size:.65rem;
+  font-weight:900;
+}
+.aya-attendance-steps small{
+  color:#8f8f8f;
+  font-size:.66rem;
+}
+.aya-attendance-steps article.active{
+  border-color:#f57c00;
+  background:#211408;
+}
+.aya-attendance-steps article.active b{
+  background:#f57c00;
+  color:#17100a;
+}
+.aya-attendance-steps article.done{
+  border-color:#287958;
+  background:#0f2119;
+}
+.aya-attendance-steps article.done b{
+  background:#28a875;
+  color:#07130e;
+}
+.aya-attendance-time-cards{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:8px;
+  margin:0 16px;
+}
+.aya-attendance-time-cards article{
+  display:grid;
+  gap:5px;
+  padding:12px;
+  border:1px solid #444;
+  border-radius:10px;
+  background:#0e0e0e;
+  text-align:center;
+}
+.aya-attendance-time-cards span{
+  color:#aaa;
+  font-size:.65rem;
+  font-weight:900;
+}
+.aya-attendance-time-cards strong{
+  color:#ff9d2f;
+  font-size:1.05rem;
+}
+.aya-attendance-technical-fields{
+  display:none!important;
+}
+.aya-attendance-action-box{
+  display:grid;
+  gap:10px;
+  margin:0 16px;
+  padding:14px;
+  border:2px solid #f57c00;
+  border-radius:12px;
+  background:#0e0e0e;
+  text-align:center;
+}
+.aya-attendance-action-box>strong{
+  color:#fff;
+  font-size:.76rem;
+}
+.aya-attendance-action-box>small{
+  color:#aaa;
+  font-size:.68rem;
+}
+.aya-attendance-main-button{
+  width:100%;
+  min-height:64px;
+  padding:14px;
+  border:0;
+  border-radius:12px;
+  color:#fff;
+  font-size:1rem;
+  font-weight:1000;
+  letter-spacing:.02em;
+  cursor:pointer;
+  touch-action:manipulation;
+}
+.aya-attendance-main-button[hidden]{
+  display:none!important;
+}
+.aya-clock-in-button{
+  background:linear-gradient(135deg,#147344,#25a567);
+  box-shadow:0 8px 20px rgba(28,157,94,.22);
+}
+.aya-clock-out-button{
+  background:linear-gradient(135deg,#9d2b22,#d64b3e);
+  box-shadow:0 8px 20px rgba(214,75,62,.2);
+}
+.aya-attendance-main-button:disabled{
+  cursor:not-allowed;
+  opacity:.45;
+  box-shadow:none;
+}
+.aya-attendance-finished{
+  padding:14px;
+  border:1px solid #287958;
+  border-radius:10px;
+  background:#0f2119;
+  color:#55dfa8;
+  font-weight:900;
+}
+.aya-attendance-admin-fields,
+.aya-attendance-salary-summary{
+  margin:0 16px;
+  border:1px solid #444;
+  border-radius:10px;
+  background:#111;
+}
+.aya-attendance-admin-grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:11px;
+  padding:14px;
+}
+.aya-attendance-admin-grid label{
+  display:grid;
+  gap:6px;
+}
+.aya-attendance-admin-grid .full{
+  grid-column:1/-1;
+}
+.aya-attendance-salary-summary .aya-daily-payroll-summary{
+  margin:0;
+  border:0;
+  border-radius:0 0 10px 10px;
+}
+.aya-employee-help{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  margin:14px 0;
+  padding:11px;
+  border:1px solid rgba(245,124,0,.45);
+  border-radius:10px;
+  background:#1c1209;
+}
+.aya-employee-help span{
+  display:flex;
+  align-items:center;
+  gap:7px;
+  color:#ddd;
+  font-size:.72rem;
+  font-weight:800;
+}
+.aya-employee-help b{
+  display:grid;
+  width:24px;
+  height:24px;
+  place-items:center;
+  border-radius:50%;
+  background:#f57c00;
+  color:#17100a;
+}
+.aya-employee-actions{
+  display:flex;
+  gap:6px;
+  white-space:nowrap;
+}
+.aya-employee-actions button{
+  min-height:38px;
+  padding:8px 11px;
+}
+.aya-employee-actions .danger-button{
+  border-color:#8e2b23;
+  background:#351512;
+  color:#ff8f86;
+}
+
+@media(max-width:700px){
+  .aya-attendance-help{
+    align-items:stretch;
+    flex-direction:column;
+  }
+  .aya-attendance-help span{
+    border-radius:9px;
+  }
+  .aya-attendance-steps,
+  .aya-attendance-time-cards{
+    grid-template-columns:1fr;
+  }
+  .aya-attendance-steps article{
+    grid-template-columns:auto 1fr auto;
+    justify-items:start;
+    align-items:center;
+    text-align:left;
+  }
+  .aya-attendance-steps small{
+    justify-self:end;
+  }
+  .aya-attendance-time-cards article{
+    grid-template-columns:1fr auto;
+    align-items:center;
+    text-align:left;
+  }
+  .aya-attendance-time-cards strong{
+    font-size:1.15rem;
+  }
+  .aya-attendance-admin-grid{
+    grid-template-columns:1fr;
+  }
+  .aya-attendance-admin-grid>*{
+    grid-column:1!important;
+  }
+  .aya-attendance-main-button{
+    min-height:70px;
+    font-size:1.05rem;
+  }
+  .aya-employee-help{
+    flex-direction:column;
+  }
+}
