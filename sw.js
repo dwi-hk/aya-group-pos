@@ -1,4 +1,4 @@
-const CACHE = 'aya-pos-v2.20.4-cashier-supervisor-invoice-fix';
+const CACHE = 'aya-pos-v2.20.5-cross-device-sales-sync';
 
 const ASSETS = [
   './',
@@ -80,7 +80,7 @@ self.addEventListener('fetch', event => {
   ) return;
 
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, { cache: 'no-cache' })
       .then(response => {
         const copy = response.clone();
         caches.open(CACHE).then(cache => cache.put(event.request, copy));
