@@ -1,4 +1,4 @@
-const CACHE = 'aya-pos-v2.20.3-chrome-tablet-no-database-change';
+const CACHE = 'aya-pos-v2.20.4-cashier-supervisor-invoice-fix';
 
 const ASSETS = [
   './',
