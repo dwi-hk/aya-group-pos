@@ -1,4 +1,4 @@
-const CACHE = 'aya-pos-v2.20.1-print-and-invoice-order-fix';
+const CACHE = 'aya-pos-v2.20.3-chrome-tablet-no-database-change';
 
 const ASSETS = [
   './',
