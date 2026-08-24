@@ -1,4 +1,4 @@
-const CACHE = 'aya-pos-v2.20.5-cross-device-sales-sync';
+const CACHE = 'aya-pos-v2.21.0-scan-foto-topping-ai';
 
 const ASSETS = [
   './',
@@ -17,6 +17,7 @@ const ASSETS = [
   './css/kasir-profesional-v2.12.0.css',
   './css/kasir-mart-v2.15.1.css',
   './css/kasir-flow-v2.18.0.css',
+  './css/topping-photo-ai-v2.21.0.css',
   './css/sidebar-hierarchy-v2.16.3.css',
   './css/sidebar-portrait-fix-v2.18.0.1.css',
   './js/app.js',
@@ -32,6 +33,7 @@ const ASSETS = [
   './js/barcode-catalog-v2.15.2.js',
   './js/dashboard.js',
   './js/pos.js',
+  './js/topping-photo-ai.js',
   './js/payroll-v2.11.3.js',
   './js/pos-ui-v2.10.14.js',
   './js/aya-online-v2.11.0.js',

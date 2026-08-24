@@ -1,0 +1,24 @@
+AYA POS v2.21.0 - SCAN FOTO TOPPING AI
+========================================
+
+Fitur baru:
+- Satu foto dapat berisi beberapa macam topping.
+- AI menghitung dan mencocokkan topping dengan produk Firebase lama.
+- Harga selalu dibaca dari produk Firebase, bukan dari AI.
+- Item yang mirip ditandai oranye dan kasir cukup memilih nama yang benar.
+- Hasil masuk ke keranjang setelah kasir menekan Masukkan ke Keranjang.
+- Jika AI/internet gagal, kasir manual tetap dapat dipakai.
+
+AKTIVASI SATU KALI
+1. Buka Firebase Console dan pilih proyek kasir-aya-group-e6fb4.
+2. Buka AI Services > AI Logic > Get started > pilih Gemini Developer API (Free Tier).
+3. Aktifkan App Check untuk aplikasi Web dengan reCAPTCHA Enterprise.
+4. Salin App Check Site Key yang ditampilkan.
+5. Buka POS > Kasir > Scan Foto Topping, lalu tempel Site Key dan tekan Simpan.
+
+Catatan:
+- Site Key App Check adalah kunci publik, bukan password atau database secret.
+- Site Key disimpan hanya pada browser/perangkat tersebut.
+- Ulangi langkah nomor 5 satu kali pada Chrome tablet dan laptop yang digunakan.
+- Database dan database.rules.json tidak diubah.
+- Jangan foto kertas yang memuat nama pelanggan.
