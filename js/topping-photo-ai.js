@@ -132,8 +132,7 @@ async function getToppingModel(firebaseApp, siteKey) {
       model: MODEL_NAME,
       generationConfig: {
         responseMimeType: 'application/json',
-        responseSchema: buildResponseSchema(aiSDK.Schema),
-        temperature: 0.1
+        responseSchema: buildResponseSchema(aiSDK.Schema)
       }
     });
   })().catch(error => {
@@ -258,21 +257,48 @@ async function analyzeImage({ firebaseApp, siteKey, products, imagePart }) {
   }
 }
 
+function errorHTTPStatus(error, message) {
+  const directStatus = Number(error?.customData?.status || error?.status);
+  if (Number.isFinite(directStatus) && directStatus >= 100) return directStatus;
+
+  const bracketStatus = String(message || '').match(/\[(\d{3})\b/);
+  if (bracketStatus) return Number(bracketStatus[1]);
+
+  const httpStatus = String(message || '').match(/\bHTTP\s+(\d{3})\b/i);
+  return httpStatus ? Number(httpStatus[1]) : 0;
+}
+
 function friendlyAIError(error) {
   const message = String(error?.message || error || '');
   const code = String(error?.code || '');
   const combined = `${code} ${message}`.toLowerCase();
+  const status = errorHTTPStatus(error, message);
+  const browserOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
 
-  if (/resource_exhausted|429|quota/.test(combined)) {
+  if (status === 429 || /resource_exhausted|quota/.test(combined)) {
     return 'Kuota AI gratis sedang habis. Gunakan kasir manual atau coba lagi nanti.';
   }
-  if (/app.?check|permission|403|forbidden|unauth/.test(combined)) {
+  if (status === 403 || /app.?check|permission|forbidden|unauth/.test(combined)) {
     return 'Firebase AI Logic atau App Check belum aktif/benar. Periksa aktivasi Firebase dan Site Key.';
   }
-  if (/network|fetch|offline|internet/.test(combined)) {
+  if (status === 400 || /invalid_argument|bad request/.test(combined)) {
+    return 'Permintaan AI ditolak karena konfigurasi model belum cocok. Muat ulang aplikasi atau gunakan kasir manual.';
+  }
+  if (status === 404 || /not found/.test(combined)) {
+    return 'Model AI belum tersedia pada proyek ini. Gunakan kasir manual atau hubungi Owner.';
+  }
+  if (/timeout|timed out/.test(combined)) {
+    return 'Layanan AI terlalu lama merespons. Silakan coba lagi atau gunakan kasir manual.';
+  }
+  if (
+    browserOffline
+    || /failed to fetch|networkerror|network error|load failed|err_(?:network|internet)|offline/.test(combined)
+  ) {
     return 'Internet tidak tersedia. Gunakan kasir manual atau coba kembali saat online.';
   }
-  return message || 'Foto belum berhasil dianalisis. Silakan foto ulang.';
+
+  const reference = status ? ` (HTTP ${status})` : (code ? ` (${code})` : '');
+  return `Layanan AI belum berhasil merespons${reference}. Gunakan kasir manual atau hubungi Owner.`;
 }
 
 function productOptions(products, selectedId = '') {
