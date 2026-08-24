@@ -10,6 +10,8 @@ import { rupiah, number, escapeHTML, uid, sum } from './utils.js';
 import { printReceipt } from './print.js';
 import { audit } from './audit.js';
 import { startScanner, stopScanner, scannerSupported } from './scanner.js';
+import { firebaseApp } from './firebase-config.js';
+import { openToppingPhotoScanner } from './topping-photo-ai.js?v=2.21.0';
 
 const PAGE_SIZE = 300;
 const SEARCH_DELAY = 180;
@@ -172,6 +174,7 @@ export async function renderPOS(ctx) {
             </div>
             <div class="pos-pro-head-actions">
               <button id="newTransaction" type="button" class="pos-pro-button pos-pro-button-accent">🧾 Transaksi Baru</button>
+              <button id="scanToppingPhotoButton" type="button" class="pos-pro-button pos-topping-photo-button">✨ Scan Foto Topping</button>
               <button id="focusMenuSearchButton" type="button" class="pos-pro-button pos-menu-search-action">🔍 Cari Menu</button>
               <button id="openMasterButton" type="button" class="pos-pro-button">✏️ Kelola Menu</button>
             </div>
@@ -832,19 +835,20 @@ export async function renderPOS(ctx) {
       <small>Periksa barcode atau daftarkan kode tersebut di Master Barang &amp; Stok.</small>`;
   }
 
-  function addProduct(id) {
+  function addProduct(id, quantity = 1) {
     const product = productById.get(String(id));
     if (!product) return;
 
     const level = $('#priceLevel').value;
     const existing = cart.find(item => String(item.id) === String(product.id));
+    const safeQuantity = Math.max(1, Math.min(99, Math.round(number(quantity)) || 1));
 
-    if (existing) existing.qty++;
+    if (existing) existing.qty += safeQuantity;
     else {
       cart.push({
         id: product.id,
         name: product.name,
-        qty: 1,
+        qty: safeQuantity,
         price: effectivePrice(product, level),
         cost: number(product.cost),
         unit: product.unit,
@@ -882,6 +886,17 @@ export async function renderPOS(ctx) {
     $('#productSearch')?.focus();
     $('#productSearch')?.select?.();
   };
+
+  $('#scanToppingPhotoButton').onclick = () => openToppingPhotoScanner({
+    ctx,
+    firebaseApp,
+    products: available,
+    priceForProduct: product => effectivePrice(product, $('#priceLevel').value),
+    onConfirm: detectedItems => {
+      detectedItems.forEach(item => addProduct(item.productId, item.quantity));
+      ctx.notify(`${detectedItems.length} jenis topping dari foto masuk ke keranjang.`);
+    }
+  });
 
   $('#openPaymentButton').onclick = () => openPaymentFlow();
   $('#closePaymentButton').onclick = closePaymentFlow;
