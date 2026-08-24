@@ -1,4 +1,4 @@
-const CACHE = 'aya-pos-v2.21.2-scan-foto-topping-model-stabil';
+const CACHE = 'aya-pos-v2.21.3-scan-foto-topping-tanpa-schema';
 
 const ASSETS = [
   './',
