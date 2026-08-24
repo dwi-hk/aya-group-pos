@@ -11,7 +11,7 @@ import { printReceipt } from './print.js';
 import { audit } from './audit.js';
 import { startScanner, stopScanner, scannerSupported } from './scanner.js';
 import { firebaseApp } from './firebase-config.js';
-import { openToppingPhotoScanner } from './topping-photo-ai.js?v=2.21.2';
+import { openToppingPhotoScanner } from './topping-photo-ai.js?v=2.21.3';
 
 const PAGE_SIZE = 300;
 const SEARCH_DELAY = 180;
