@@ -45,6 +45,31 @@
           ".validate": "newData.isNumber() && newData.val() >= 1"
         }
       },
+      "publicCatalog": {
+        "$branch": {
+          ".read": true,
+          ".write": "auth != null && (root.child('ayaGroupV2/users').child(auth.uid).child('role').val() === 'owner' || root.child('ayaGroupV2/users').child(auth.uid).child('role').val() === 'supervisor')",
+          "products": {
+            "$product": {
+              ".validate": "newData.hasChildren(['id', 'name', 'category', 'price', 'unit', 'available', 'stock']) && newData.child('id').val() === $product && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 160 && newData.child('price').isNumber() && newData.child('price').val() > 0 && newData.child('price').val() <= 100000000 && newData.child('stock').isNumber() && newData.child('stock').val() >= 0"
+            }
+          }
+        }
+      },
+      "onlineOrders": {
+        "$branch": {
+          ".indexOn": ["createdAt", "status"],
+          "$order": {
+            ".write": "(!data.exists() && auth == null && newData.child('status').val() === 'pending' && newData.child('branchId').val() === $branch) || (auth != null && (root.child('ayaGroupV2/users').child(auth.uid).child('role').val() === 'owner' || root.child('ayaGroupV2/users').child(auth.uid).child('role').val() === 'supervisor' || root.child('ayaGroupV2/users').child(auth.uid).child('role').val() === 'cashier'))",
+            ".validate": "newData.hasChildren(['id', 'branchId', 'customerName', 'customerPhone', 'orderType', 'items', 'subtotal', 'total', 'status', 'createdAt']) && newData.child('id').val() === $order && newData.child('branchId').val() === $branch && newData.child('customerName').isString() && newData.child('customerName').val().length >= 2 && newData.child('customerName').val().length <= 80 && newData.child('customerPhone').isString() && newData.child('customerPhone').val().length >= 9 && newData.child('customerPhone').val().length <= 18 && (newData.child('orderType').val() === 'pickup' || newData.child('orderType').val() === 'delivery') && (newData.child('status').val() === 'pending' || newData.child('status').val() === 'accepted' || newData.child('status').val() === 'rejected' || newData.child('status').val() === 'cancelled') && newData.child('subtotal').isNumber() && newData.child('subtotal').val() > 0 && newData.child('total').isNumber() && newData.child('total').val() >= newData.child('subtotal').val() && newData.child('createdAt').isNumber()",
+            "items": {
+              "$product": {
+                ".validate": "newData.hasChildren(['productId', 'name', 'qty', 'price', 'subtotal']) && newData.child('productId').val() === $product && root.child('ayaGroupV2/publicCatalog').child($branch).child('products').child($product).exists() && root.child('ayaGroupV2/publicCatalog').child($branch).child('products').child($product).child('available').val() === true && newData.child('name').val() === root.child('ayaGroupV2/publicCatalog').child($branch).child('products').child($product).child('name').val() && newData.child('qty').isNumber() && newData.child('qty').val() >= 1 && newData.child('qty').val() <= 50 && newData.child('price').val() === root.child('ayaGroupV2/publicCatalog').child($branch).child('products').child($product).child('price').val() && newData.child('subtotal').val() === newData.child('qty').val() * newData.child('price').val()"
+              }
+            }
+          }
+        }
+      },
       "$other": {
         ".write": "auth != null && (root.child('ayaGroupV2/users').child(auth.uid).child('role').val() === 'owner' || root.child('ayaGroupV2/users').child(auth.uid).child('role').val() === 'supervisor')"
       },

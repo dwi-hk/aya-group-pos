@@ -1,12 +1,18 @@
-const CACHE = 'aya-pos-v2.21.3-scan-foto-topping-tanpa-schema';
+const CACHE = 'aya-pos-v2.22.0-online-order';
 
 const ASSETS = [
   './',
   './index.html',
+  './order.html',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
+  './images/catalog/makanan.png',
+  './images/catalog/topping.png',
+  './images/catalog/minuman-dingin.png',
+  './images/catalog/minuman-panas.png',
+  './images/catalog/jajanan.png',
   './css/styles.css',
   './css/fixes-v2.5.css',
   './css/fixes-v2.6.css',
@@ -20,6 +26,8 @@ const ASSETS = [
   './css/topping-photo-ai-v2.21.0.css',
   './css/sidebar-hierarchy-v2.16.3.css',
   './css/sidebar-portrait-fix-v2.18.0.1.css',
+  './css/online-orders-v2.22.0.css',
+  './css/order-public.css',
   './js/app.js',
   './js/aya-v2.6-fixes.js',
   './js/aya-v2.6.1-category-fix.js',
@@ -52,7 +60,9 @@ const ASSETS = [
   './js/bluetooth.js',
   './js/direct-printer-v2.16.1.js',
   './js/pwa.js',
-  './js/audit.js'
+  './js/audit.js',
+  './js/online-orders.js',
+  './js/order-public.js'
 ];
 
 self.addEventListener('install', event => {

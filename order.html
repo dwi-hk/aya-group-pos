@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#c6421c">
+  <meta name="description" content="Katalog dan pemesanan online AYA GROUP.">
+  <link rel="stylesheet" href="css/order-public.css?v=2.22.0">
+  <title>Pesan Online · AYA GROUP</title>
+</head>
+<body>
+  <header class="public-header">
+    <div><h1 id="branchName">AYA GROUP</h1><p id="catalogUpdated">Memuat menu terbaru…</p></div>
+    <label><input id="menuSearch" type="search" placeholder="Cari seblak, topping, minuman…" aria-label="Cari menu"></label>
+    <button class="cart-jump" type="button" onclick="document.querySelector('#cart').scrollIntoView({behavior:'smooth'})">Keranjang <span id="cartCount">0</span></button>
+  </header>
+
+  <nav id="categoryHost" class="category-strip" aria-label="Kategori menu"></nav>
+  <main id="catalogHost" class="catalog-grid"><div class="empty-catalog"><h2>Memuat katalog…</h2></div></main>
+
+  <section id="cart" class="cart-panel">
+    <div class="cart-shell">
+      <header><div><h2>Keranjang Pesanan</h2><p>Pilih menu, lalu kirim ke kasir AYA.</p></div></header>
+      <div id="cartHost"></div>
+      <footer><strong id="cartTotal">Rp0</strong><button id="openCheckout" class="checkout-button" type="button" disabled>Lanjut Isi Data</button></footer>
+    </div>
+  </section>
+
+  <section id="orderConfirmation" class="order-confirmation" hidden>
+    <h2>Pesanan sudah masuk</h2>
+    <p>Kode pesanan: <strong></strong>. Tunggu konfirmasi kasir sebelum berangkat atau menunggu pengiriman.</p>
+    <a href="#" target="_blank" rel="noopener">Konfirmasi melalui WhatsApp</a>
+  </section>
+
+  <dialog id="checkoutDialog">
+    <header class="dialog-head"><h2>Data Pesanan</h2><button id="closeCheckout" type="button" aria-label="Tutup">✕</button></header>
+    <form id="checkoutForm">
+      <div id="checkoutSummary"></div>
+      <label>Nama<input name="customerName" required maxlength="80" autocomplete="name"></label>
+      <label>Nomor WhatsApp<input name="customerPhone" required minlength="9" maxlength="18" inputmode="tel" autocomplete="tel"></label>
+      <label>Jenis pesanan<select name="orderType"><option value="pickup">Ambil sendiri</option><option value="delivery">Delivery</option></select></label>
+      <label>Pembayaran<select name="requestedPayment"><option value="TUNAI">Tunai / Bayar saat diterima</option><option value="QRIS">QRIS (konfirmasi kasir)</option></select></label>
+      <label class="full">Alamat delivery<textarea name="customerAddress" rows="2" maxlength="300" autocomplete="street-address"></textarea></label>
+      <label class="full">Catatan<textarea name="notes" rows="2" maxlength="300" placeholder="Contoh: tidak pedas, tanpa sawi"></textarea></label>
+      <p id="formStatus"></p>
+      <button type="submit" class="checkout-button">Kirim Pesanan</button>
+    </form>
+  </dialog>
+
+  <script type="module" src="js/order-public.js?v=2.22.1"></script>
+</body>
+</html>
