@@ -44,7 +44,7 @@ export const AYA_BARCODE_CATALOG = Object.freeze([
   Object.freeze({"id":"203","name":"Seblak All Varian","category":"MAKANAN","price":8000,"barcode":"2900000002036"}),
   Object.freeze({"id":"MENU-1784606892898","name":"sego sambel ayam","category":"MAKANAN","price":12000,"barcode":"2901147772677"}),
   Object.freeze({"id":"MENU-1785487004719","name":"Sego sambel telur","category":"MAKANAN","price":10000,"barcode":"2902691521056"}),
-  Object.freeze({"id":"MENU-1785218397850","name":"Siomay","category":"MAKANAN","price":7000,"barcode":"2906089268615"}),
+  Object.freeze({"id":"MENU-1785218397850","name":"Siomay","category":"MAKANAN","price":10000,"barcode":"2906089268615"}),
   Object.freeze({"id":"217","name":"Siomay + telur","category":"MAKANAN","price":10000,"barcode":"2900000002173"}),
   Object.freeze({"id":"215","name":"Sosis bakar","category":"MAKANAN","price":6000,"barcode":"2900000002159"}),
   Object.freeze({"id":"MENU-1784602294258","name":"SPAGETI NUGGET","category":"MAKANAN","price":10000,"barcode":"2906120040323"}),

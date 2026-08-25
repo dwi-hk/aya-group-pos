@@ -30,6 +30,10 @@ import { renderCashReport } from './cash.js';
 import { renderKitchen } from './kitchen.js';
 import { renderUsers } from './users.js';
 import { renderSettings } from './settings.js';
+import {
+  renderOnlineOrders,
+  startOnlineOrderNotifications
+} from './online-orders.js?v=2.22.0';
 
 const rootHost = document.querySelector('#viewHost');
 const nav = document.querySelector('#mainNav');
@@ -74,6 +78,8 @@ let currentRoute = 'users';
 let navigationSequence = 0;
 let warmupHandle = null;
 let viewCleanupHandlers = [];
+let onlineOrderCleanup = null;
+let onlineOrderCount = 0;
 
 let user = {
   uid: 'guest',
@@ -88,7 +94,7 @@ const navGroups = [
     id: 'transaksi',
     label: 'Transaksi',
     icon: '🧾',
-    routes: ['pos', 'sales', 'purchases', 'transfers']
+    routes: ['pos', 'onlineOrders', 'sales', 'purchases', 'transfers']
   },
   {
     id: 'barang',
@@ -146,6 +152,14 @@ const routes = {
     subtitle: 'Transaksi cepat, pembayaran, nota, dan pesanan tertahan',
     roles: ['owner', 'supervisor', 'cashier'],
     render: renderPOS
+  },
+  onlineOrders: {
+    icon: '🛎️',
+    label: 'Pesanan Online',
+    title: 'Pesanan Online',
+    subtitle: 'Katalog publik, antrean order, notifikasi, dan pembuatan nota',
+    roles: ['owner', 'supervisor', 'cashier'],
+    render: renderOnlineOrders
   },
   sales: {
     icon: '🧮',
@@ -409,6 +423,23 @@ function context(viewHost = rootHost) {
   };
 }
 
+function restartOnlineOrderNotifications() {
+  onlineOrderCleanup?.();
+  onlineOrderCleanup = null;
+  onlineOrderCount = 0;
+
+  if (user.role === 'guest') return;
+
+  const branch = currentBranch();
+  if (!branch?.id || branch.id === 'all') return;
+
+  onlineOrderCleanup = startOnlineOrderNotifications({
+    branch,
+    notify,
+    onOpen: () => navigate('onlineOrders', { force: true })
+  });
+}
+
 function firstAllowedRoute() {
   if (
     user.role !== 'guest'
@@ -474,17 +505,22 @@ function buildNav() {
         .map(id => {
           const route = routes[id];
           const active = id === currentRoute;
+          const routeLabel = (
+            id === 'onlineOrders' && onlineOrderCount > 0
+              ? `${route.label} (${onlineOrderCount})`
+              : route.label
+          );
 
           return `
             <button
               type="button"
               class="nav-item nav-subitem ${active ? 'active' : ''}"
               data-route="${id}"
-              title="${route.label}"
+              title="${routeLabel}"
               aria-current="${active ? 'page' : 'false'}"
             >
               <span class="nav-icon" aria-hidden="true">${route.icon}</span>
-              <span class="nav-label">${route.label}</span>
+              <span class="nav-label">${routeLabel}</span>
               <span class="nav-chevron" aria-hidden="true">›</span>
             </button>`;
         })
@@ -822,6 +858,8 @@ branchSelector.addEventListener('change', () => {
     branchSelector.value
   );
 
+  restartOnlineOrderNotifications();
+
   navigate(currentRoute, {
     force: true
   });
@@ -852,6 +890,9 @@ window.addEventListener('orientationchange', () => {
 syncSidebarLayout();
 
 document.querySelector('#logoutButton').onclick = async () => {
+  onlineOrderCleanup?.();
+  onlineOrderCleanup = null;
+  onlineOrderCount = 0;
   await signOut(auth);
   invalidateDataCache('all');
 
@@ -879,6 +920,12 @@ window.addEventListener('aya-queue', event => {
   });
 });
 
+window.addEventListener('aya-online-order-count', event => {
+  if (event.detail?.branchId !== currentBranch().id) return;
+  onlineOrderCount = Number(event.detail?.count) || 0;
+  buildNav();
+});
+
 window.addEventListener('aya-branches-changed', async () => {
   await loadBranches({ force: true });
 
@@ -889,6 +936,9 @@ window.addEventListener('aya-branches-changed', async () => {
 
 window.addEventListener('aya-auth', async event => {
   if (!event.detail) {
+    onlineOrderCleanup?.();
+    onlineOrderCleanup = null;
+    onlineOrderCount = 0;
     setUser({
       uid: 'guest',
       name: 'Belum Login',
@@ -926,6 +976,8 @@ window.addEventListener('aya-auth', async event => {
   await navigate('pos', {
     force: true
   });
+
+  restartOnlineOrderNotifications();
 
   scheduleWarmup();
 });
