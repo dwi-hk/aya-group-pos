@@ -1,4 +1,4 @@
-const CACHE = 'aya-pos-v2.23.0-sales-chart';
+const CACHE = 'aya-pos-v2.24.1-profit-cashflow';
 
 const ASSETS = [
   './',
@@ -52,6 +52,7 @@ const ASSETS = [
   './js/backoffice.js',
   './js/reports.js',
   './js/sales-report-chart-v2.23.0.js',
+  './js/sales-report-net-profit-v2.24.1.js',
   './js/cash.js',
   './js/kitchen.js',
   './js/users.js',
