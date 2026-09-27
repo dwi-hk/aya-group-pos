@@ -910,7 +910,25 @@ body:has(.aya-pos-pro) .topbar select,
 }
 
 .pos-pro-summary .pos-pro-change {
-  color: #46dfa3;
+  align-items: center;
+  background: #123024;
+  border: 2px solid #2f8f68;
+  border-radius: 10px;
+  color: #65f0b2;
+  display: flex;
+  font-size: 20px;
+  font-weight: 900;
+  gap: 12px;
+  justify-content: space-between;
+  margin-top: 8px;
+  padding: 10px 12px;
+}
+
+.pos-pro-summary .pos-pro-change b {
+  color: #7ff7bd;
+  font-size: 28px;
+  font-weight: 950;
+  line-height: 1.1;
 }
 
 .pos-pro-payment > select {
@@ -1152,6 +1170,15 @@ body:has(.aya-pos-pro) .topbar select,
 
   .pos-pro-payment-buttons {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pos-pro-summary .pos-pro-change {
+    font-size: 18px;
+    padding: 9px 10px;
+  }
+
+  .pos-pro-summary .pos-pro-change b {
+    font-size: 24px;
   }
 
   .pos-pro-cash-shortcuts {
