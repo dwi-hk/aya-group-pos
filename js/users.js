@@ -1,24 +1,35 @@
-import { firebaseConfig, auth } from './firebase-config.js';
+
+import { firebaseConfig, auth, db } from './firebase-config.js';
+
 import {
   initializeApp,
   deleteApp
 } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-app.js';
+
 import {
   getAuth,
   signInWithEmailAndPassword,
   signOut,
-  createUserWithEmailAndPassword
+  createUserWithEmailAndPassword,
+  deleteUser
 } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js';
+
+import {
+  ref,
+  set
+} from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-database.js';
+
 import {
   getOnce,
-  setData,
   removeData
 } from './store.js';
+
 import {
   toArray,
   escapeHTML,
   formObject
 } from './utils.js';
+
 
 export async function renderUsers(ctx) {
   const realOwner = (
@@ -37,11 +48,14 @@ export async function renderUsers(ctx) {
             <div>
               <h2>Management User</h2>
               <p class="muted">
-                Owner terautentikasi dapat membuat akun dan menentukan peran.
+                Owner dapat membuat akun dan menentukan peran pengguna.
               </p>
             </div>
-            <button id="addUser" class="primary-button">+ User</button>
+            <button id="addUser" class="primary-button">
+              + User
+            </button>
           </div>
+
           <div class="table-wrap">
             <table>
               <thead>
@@ -53,19 +67,34 @@ export async function renderUsers(ctx) {
                   <th>Aksi</th>
                 </tr>
               </thead>
+
               <tbody>
                 ${profiles.map(profile => `
                   <tr>
-                    <td>${escapeHTML(profile.name)}</td>
-                    <td>${escapeHTML(profile.email)}</td>
-                    <td><span class="badge">${escapeHTML(profile.role)}</span></td>
-                    <td>${escapeHTML(profile.branchId || 'Semua')}</td>
+                    <td>${escapeHTML(profile.name || '')}</td>
+                    <td>${escapeHTML(profile.email || '')}</td>
                     <td>
-                      <button class="icon-button" data-delete="${profile.id}">
-                        🗑️
+                      <span class="badge">
+                        ${escapeHTML(profile.role || '')}
+                      </span>
+                    </td>
+                    <td>
+                      ${escapeHTML(profile.branchId || 'Semua')}
+                    </td>
+                    <td>
+                      <button
+                        class="icon-button"
+                        data-delete="${escapeHTML(profile.id)}"
+                      >
+                        Hapus
                       </button>
                     </td>
-                  </tr>`).join('') || '<tr><td colspan="5">Belum ada profil user.</td></tr>'}
+                  </tr>
+                `).join('') || `
+                  <tr>
+                    <td colspan="5">Belum ada profil user.</td>
+                  </tr>
+                `}
               </tbody>
             </table>
           </div>
@@ -73,27 +102,36 @@ export async function renderUsers(ctx) {
       : `<article class="card">
           <h2>Akses User</h2>
           <p class="muted">
-            Daftar user dan pembuatan akun hanya tersedia setelah login sebagai Owner Firebase.
+            Daftar pengguna dan pembuatan akun hanya tersedia
+            setelah login sebagai Owner Firebase.
           </p>
         </article>`;
 
     ctx.host.innerHTML = `
       <div class="grid two">
+
         <article class="card">
           <h2>Login Firebase</h2>
+
           <p class="muted">
             Gunakan akun Email/Password dari Firebase Authentication.
           </p>
+
           <form id="loginForm" class="form-grid">
             <label class="full">
               Email
               <input name="email" type="email" required>
             </label>
+
             <label class="full">
               Password
               <input name="password" type="password" required>
             </label>
-            <button class="primary-button">Masuk</button>
+
+            <button class="primary-button">
+              Masuk
+            </button>
+
             <button
               type="button"
               id="firebaseLogout"
@@ -102,20 +140,30 @@ export async function renderUsers(ctx) {
               Keluar Firebase
             </button>
           </form>
+
           <hr style="border-color:var(--line);margin:20px 0">
+
           <p class="muted">
             Sesi saat ini:
-            ${escapeHTML(ctx.user.name)} · ${escapeHTML(ctx.user.role)}
+            ${escapeHTML(ctx.user.name || '')}
+            ·
+            ${escapeHTML(ctx.user.role || '')}
           </p>
         </article>
+
         ${management}
-      </div>`;
+
+      </div>
+    `;
 
     bind();
   };
 
+
   const bind = () => {
-    document.querySelector('#loginForm').onsubmit = async event => {
+    const loginForm = document.querySelector('#loginForm');
+
+    loginForm.onsubmit = async event => {
       event.preventDefault();
 
       const values = formObject(event.currentTarget);
@@ -140,92 +188,162 @@ export async function renderUsers(ctx) {
         });
 
         await ctx.refreshBranches();
+
         ctx.notify('Login berhasil');
 
-        /*
-         * Tidak lagi membuka Dashboard untuk akun Owner.
-         * Langsung ke Kasir agar tidak memuat dua tab berat.
-         */
         await ctx.navigate('pos');
+
       } catch (error) {
-        ctx.notify(
-          friendlyAuth(error),
-          'error'
-        );
+        ctx.notify(friendlyAuth(error), 'error');
       }
     };
 
-    document.querySelector('#firebaseLogout').onclick = async () => {
-      await signOut(auth);
 
-      ctx.setUser({
-        uid: 'guest',
-        name: 'Belum Login',
-        role: 'guest'
-      });
+    document.querySelector('#firebaseLogout').onclick =
+      async () => {
+        try {
+          await signOut(auth);
 
-      ctx.notify(
-        'Anda sudah keluar dari Firebase'
-      );
+          ctx.setUser({
+            uid: 'guest',
+            name: 'Belum Login',
+            role: 'guest'
+          });
 
-      ctx.navigate('users', {
-        force: true
-      });
-    };
+          ctx.notify('Anda sudah keluar dari Firebase');
+
+          ctx.navigate('users', {
+            force: true
+          });
+
+        } catch (error) {
+          ctx.notify(friendlyAuth(error), 'error');
+        }
+      };
+
 
     document.querySelector('#addUser')
-      ?.addEventListener('click', () =>
+      ?.addEventListener('click', () => {
         userForm(ctx, async data => {
-          let secondary;
+
+          // Pastikan sesi Firebase benar-benar milik Owner.
+          await auth.authStateReady();
+
+          if (
+            !auth.currentUser
+            || auth.currentUser.uid !== ctx.user.uid
+            || ctx.user.role !== 'owner'
+          ) {
+            throw new Error(
+              'Sesi Owner tidak valid. Silakan login ulang.'
+            );
+          }
+
+          let secondary = null;
+          let secondaryAuth = null;
+          let newUser = null;
 
           try {
+            // Gunakan aplikasi Firebase kedua agar login Owner
+            // pada aplikasi utama tidak tergantikan.
             secondary = initializeApp(
               firebaseConfig,
-              `secondary-${Date.now()}`
+              `secondary-${Date.now()}-${Math.random()
+                .toString(36).slice(2)}`
             );
 
-            const secondaryAuth = getAuth(secondary);
+            secondaryAuth = getAuth(secondary);
 
+            // Buat akun Authentication.
             const credential =
               await createUserWithEmailAndPassword(
                 secondaryAuth,
-                data.email,
+                data.email.trim(),
                 data.password
               );
 
-            await setData(
-              `users/${credential.user.uid}`,
-              {
-                name: data.name,
-                email: data.email,
-                role: data.role,
-                branchId: data.branchId,
-                active: true,
-                createdAt: Date.now()
-              }
+            newUser = credential.user;
+
+            const profile = {
+              name: data.name.trim(),
+              email: data.email.trim(),
+              role: data.role,
+              branchId: data.branchId.trim(),
+              active: true,
+              createdAt: Date.now()
+            };
+
+            // PENTING:
+            // Menulis langsung ke Firebase Realtime Database.
+            // Jika gagal, Firebase akan melempar error.
+            // Tidak menggunakan setData() karena fungsi tersebut
+            // dapat menganggap antrean lokal sebagai keberhasilan.
+            await set(
+              ref(
+                db,
+                `ayaGroupV2/users/${newUser.uid}`
+              ),
+              profile
             );
+
+            // Profil berhasil tersimpan di Firebase.
+            profiles.push({
+              id: newUser.uid,
+              ...profile
+            });
 
             await signOut(secondaryAuth);
 
-            profiles.push({
-              id: credential.user.uid,
-              ...data
-            });
-
             draw();
-            ctx.notify('User Firebase dibuat');
-          } catch (error) {
+
             ctx.notify(
-              friendlyAuth(error),
-              'error'
+              `Akun ${profile.name} berhasil dibuat sebagai ${profile.role}.`
             );
+
+          } catch (error) {
+            let rollbackError = null;
+
+            // Jika Auth berhasil dibuat tetapi profil gagal disimpan,
+            // hapus akun Auth baru agar tidak menjadi akun yatim.
+            if (newUser && secondaryAuth?.currentUser) {
+              try {
+                await deleteUser(secondaryAuth.currentUser);
+              } catch (deleteError) {
+                rollbackError = deleteError;
+                console.error(
+                  'Gagal membatalkan akun Authentication:',
+                  deleteError
+                );
+              }
+            }
+
+            console.error(
+              'Gagal membuat user:',
+              error
+            );
+
+            if (rollbackError) {
+              throw new Error(
+                'Profil gagal disimpan dan akun Authentication ' +
+                'juga gagal dibatalkan. Periksa Firebase Console. ' +
+                'Penyebab: ' + friendlyAuth(error)
+              );
+            }
+
+            throw error;
+
           } finally {
+            if (secondaryAuth) {
+              await signOut(secondaryAuth).catch(() => {});
+            }
+
             if (secondary) {
               await deleteApp(secondary).catch(() => {});
             }
           }
-        })
-      );
+        });
+      });
+
 
     ctx.host.querySelector('tbody')
       ?.addEventListener('click', async event => {
@@ -234,37 +352,52 @@ export async function renderUsers(ctx) {
         if (
           button
           && confirm(
-            'Hapus profil akses user? Akun Firebase Authentication harus dihapus melalui Console/Admin SDK.'
+            'Hapus profil akses user? ' +
+            'Akun Firebase Authentication harus dihapus ' +
+            'melalui Firebase Console/Admin SDK.'
           )
         ) {
-          await removeData(
-            `users/${button.dataset.delete}`
-          );
+          try {
+            await removeData(
+              `users/${button.dataset.delete}`
+            );
 
-          profiles = profiles.filter(
-            profile => profile.id !== button.dataset.delete
-          );
+            profiles = profiles.filter(
+              profile => profile.id !== button.dataset.delete
+            );
 
-          draw();
+            draw();
+
+            ctx.notify('Profil user berhasil dihapus.');
+
+          } catch (error) {
+            ctx.notify(friendlyAuth(error), 'error');
+          }
         }
       });
   };
 
+
   draw();
 }
+
 
 function userForm(ctx, onSave) {
   ctx.dialog(
     'Tambah User',
+
     `<form id="userForm" class="form-grid">
+
       <label>
         Nama
         <input name="name" required>
       </label>
+
       <label>
         Email
         <input name="email" type="email" required>
       </label>
+
       <label>
         Password
         <input
@@ -274,14 +407,16 @@ function userForm(ctx, onSave) {
           required
         >
       </label>
+
       <label>
         Peran
-        <select name="role">
+        <select name="role" required>
           <option value="cashier">Kasir</option>
           <option value="supervisor">Supervisor</option>
           <option value="owner">Owner</option>
         </select>
       </label>
+
       <label class="full">
         ID Cabang
         <input
@@ -289,26 +424,67 @@ function userForm(ctx, onSave) {
           placeholder="Kosongkan untuk semua cabang"
         >
       </label>
+
     </form>`,
-    `<button value="cancel" class="secondary-button">Batal</button>
-     <button id="saveUser" class="primary-button">Buat User</button>`
+
+    `<button
+       value="cancel"
+       class="secondary-button"
+       id="cancelUser"
+     >
+       Batal
+     </button>
+
+     <button
+       id="saveUser"
+       class="primary-button"
+     >
+       Buat User
+     </button>`
   );
 
-  document.querySelector('#saveUser').onclick = async event => {
+
+  const saveButton = document.querySelector('#saveUser');
+
+  saveButton.onclick = async event => {
     event.preventDefault();
 
     const form = document.querySelector('#userForm');
+
     if (!form.reportValidity()) return;
 
-    await onSave(formObject(form));
-    document.querySelector('#appDialog').close();
+    const data = formObject(form);
+
+    saveButton.disabled = true;
+    saveButton.textContent = 'Menyimpan...';
+
+    try {
+      await onSave(data);
+
+      // Hanya tutup jika proses benar-benar berhasil.
+      document.querySelector('#appDialog')?.close();
+
+    } catch (error) {
+      ctx.notify(friendlyAuth(error), 'error');
+
+      // Form tetap terbuka agar bisa diperbaiki.
+      saveButton.disabled = false;
+      saveButton.textContent = 'Buat User';
+
+    }
   };
 }
 
+
 function friendlyAuth(error) {
   const code = error?.code || '';
+  const message = String(error?.message || '');
 
-  if (code.includes('invalid-credential')) {
+  if (
+    code.includes('invalid-credential')
+    || code.includes('wrong-password')
+    || code.includes('user-not-found')
+  ) {
     return 'Email atau password salah.';
   }
 
@@ -320,5 +496,22 @@ function friendlyAuth(error) {
     return 'Password minimal 6 karakter.';
   }
 
-  return error.message || 'Autentikasi gagal.';
+  if (
+    code.includes('permission-denied')
+    || message.toLowerCase().includes('permission')
+  ) {
+    return (
+      'Firebase menolak penyimpanan profil. ' +
+      'Periksa Database Rules dan hak akses Owner.'
+    );
+  }
+
+  if (
+    message.toLowerCase().includes('network')
+    || message.toLowerCase().includes('disconnected')
+  ) {
+    return 'Koneksi Firebase bermasalah. Periksa internet.';
+  }
+
+  return message || 'Proses autentikasi gagal.';
 }
