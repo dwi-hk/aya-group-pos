@@ -1677,14 +1677,47 @@ async function legacyWrite(
   }
 }
 
+
 export async function saveProduct(product) {
   const clean = cleanInternal(product);
 
+  // Simpan data produk utama
   const result = await setData(
     `products/${product.id}`,
     clean
   );
 
+  /*
+   * PERBAIKAN KOREKSI STOK
+   *
+   * Stok setiap cabang disimpan pada:
+   * ayaGroupV2/stockByBranch/{branchId}/{productId}
+   *
+   * Karena data stok cabang ini dibaca terpisah,
+   * perubahan stok juga harus disimpan ke lokasi tersebut.
+   */
+  const stockByBranch = product.stockByBranch || {};
+
+  const branchStockWrites = Object.entries(stockByBranch).map(
+    ([branchId, value]) => {
+      const stockValue =
+        value && typeof value === 'object'
+          ? value.stock ?? value.qty ?? 0
+          : value;
+
+      return setData(
+        `stockByBranch/${branchId}/${product.id}`,
+        Math.max(0, number(stockValue))
+      );
+    }
+  );
+
+  // Pastikan semua stok cabang selesai disimpan
+  if (branchStockWrites.length > 0) {
+    await Promise.all(branchStockWrites);
+  }
+
+  // Tentukan lokasi data produk lama
   const legacyPath = (
     product._legacyPath
     || (
@@ -1694,6 +1727,7 @@ export async function saveProduct(product) {
     )
   );
 
+  // Data untuk sinkronisasi database lama
   const payload = {
     id: product.id,
     nama: product.name,
@@ -1713,13 +1747,16 @@ export async function saveProduct(product) {
     updatedAt: new Date().toISOString()
   };
 
+  // Sinkronkan data ke database lama
   await legacyWrite(
     'legacyUpdate',
     legacyPath,
     payload
   );
 
+  // Perbarui cache produk
   productCache.set(String(product.id), product);
+
   return result;
 }
 
